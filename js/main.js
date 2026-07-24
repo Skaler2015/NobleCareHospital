@@ -10,24 +10,26 @@ nav.addEventListener('click', function (e) {
   if (e.target.tagName === 'A') nav.classList.remove('open');
 });
 
-// Appointment form — opens WhatsApp with the filled details.
-// Change this number to the hospital's WhatsApp number (country code, no + or spaces).
-var WHATSAPP_NUMBER = '911234567890';
+// Appointment form — opens the visitor's email app with the filled details
+// addressed to the hospital. Change HOSPITAL_EMAIL to update the recipient.
+var HOSPITAL_EMAIL = 'noblesikar@gmail.com';
 
 document.getElementById('appointmentForm').addEventListener('submit', function (e) {
   e.preventDefault();
   var f = e.target;
-  var msg =
-    'Appointment Request — Noble Care Hospital%0A' +
-    'Name: ' + encodeURIComponent(f.name.value) + '%0A' +
-    'Phone: ' + encodeURIComponent(f.phone.value) + '%0A' +
-    'Department: ' + encodeURIComponent(f.department.value) + '%0A' +
-    (f.date.value ? 'Preferred Date: ' + encodeURIComponent(f.date.value) + '%0A' : '') +
-    (f.message.value ? 'Message: ' + encodeURIComponent(f.message.value) : '');
+  var body =
+    'Appointment Request - Noble Care Hospital\n' +
+    'Name: ' + f.name.value + '\n' +
+    'Phone: ' + f.phone.value + '\n' +
+    'Department: ' + f.department.value + '\n' +
+    (f.date.value ? 'Preferred Date: ' + f.date.value + '\n' : '') +
+    (f.message.value ? 'Message: ' + f.message.value : '');
 
   document.getElementById('formStatus').textContent =
-    'Opening WhatsApp… if it does not open, please call us directly.';
-  window.open('https://wa.me/' + WHATSAPP_NUMBER + '?text=' + msg, '_blank');
+    'Opening your email app… if it does not open, please call us at 01572-271272.';
+  window.location.href = 'mailto:' + HOSPITAL_EMAIL +
+    '?subject=' + encodeURIComponent('Appointment Request — ' + f.name.value) +
+    '&body=' + encodeURIComponent(body);
   f.reset();
 });
 
