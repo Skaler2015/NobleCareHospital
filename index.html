@@ -23,7 +23,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Merriweather:wght@700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230e7c86'/><path d='M42 22h16v20h20v16H58v20H42V58H22V42h20z' fill='white'/></svg>">
 
@@ -67,6 +67,8 @@
 </head>
 <body>
 
+  <div class="scroll-progress" id="scrollProgress"></div>
+
   <!-- Top bar -->
   <div class="topbar">
     <div class="container topbar-inner">
@@ -86,6 +88,7 @@
         <span class="logo-text">Noble Care <em>Hospital</em></span>
       </a>
       <nav class="nav" id="nav">
+        <button class="nav-close" id="navClose" aria-label="Close menu">✕</button>
         <a href="#about">About</a>
         <a href="#departments">Departments</a>
         <a href="#doctors">Doctors</a>
@@ -103,9 +106,19 @@
       </div>
     </div>
   </header>
+  <div class="drawer-overlay" id="drawerOverlay"></div>
 
   <!-- Hero -->
   <section class="hero" id="top">
+    <div class="hero-blob b1" data-parallax="0.35"></div>
+    <div class="hero-blob b2" data-parallax="0.2"></div>
+    <div class="hero-blob b3" data-parallax="0.5"></div>
+    <div class="hero-decor" aria-hidden="true">
+      <span class="float-shape s1">✚</span>
+      <span class="float-shape s2">♥</span>
+      <span class="float-shape s3">✚</span>
+      <span class="float-shape s4">⚕</span>
+    </div>
     <div class="container hero-inner">
       <div class="hero-text">
         <p class="eyebrow fade-up">Noble Care Hospital · Bus Depot Tiraha, Sikar</p>
@@ -121,6 +134,11 @@
           <span class="chip">🏥 ICU &amp; Critical Care</span>
           <span class="chip">🧪 In-house Lab</span>
           <span class="chip">💊 24×7 Pharmacy</span>
+        </div>
+        <div class="hero-glass fade-up d3">
+          <div><strong>24×7</strong><span>Emergency &amp; Ambulance</span></div>
+          <div><strong>9 AM – 8 PM</strong><span>OPD Hours</span></div>
+          <div><strong>Bus Depot Tiraha</strong><span>Sikar, Rajasthan</span></div>
         </div>
       </div>
       <div class="hero-card-stack">
@@ -144,11 +162,11 @@
   <!-- Animated counters -->
   <section class="stats" id="stats">
     <div class="container stats-inner">
-      <div class="stat"><strong><span class="counter" data-target="15">0</span>+</strong><span>Years of Experience</span></div>
-      <div class="stat"><strong><span class="counter" data-target="6">0</span>+</strong><span>Expert Doctors</span></div>
-      <div class="stat"><strong><span class="counter" data-target="50">0</span>+</strong><span>Hospital Beds</span></div>
-      <div class="stat"><strong><span class="counter" data-target="50000">0</span>+</strong><span>Patients Treated</span></div>
-      <div class="stat"><strong><span class="counter" data-target="5000">0</span>+</strong><span>Successful Surgeries</span></div>
+      <div class="stat"><span class="stat-icon">🏆</span><strong><span class="counter" data-target="15">0</span>+</strong><span>Years of Experience</span></div>
+      <div class="stat"><span class="stat-icon">🩺</span><strong><span class="counter" data-target="6">0</span>+</strong><span>Expert Doctors</span></div>
+      <div class="stat"><span class="stat-icon">🛏️</span><strong><span class="counter" data-target="50">0</span>+</strong><span>Hospital Beds</span></div>
+      <div class="stat"><span class="stat-icon">❤️</span><strong><span class="counter" data-target="50000">0</span>+</strong><span>Patients Treated</span></div>
+      <div class="stat"><span class="stat-icon">⚕️</span><strong><span class="counter" data-target="5000">0</span>+</strong><span>Successful Surgeries</span></div>
     </div>
   </section>
 
@@ -225,11 +243,11 @@
       </div>
       <div class="grid grid-4 reveal">
         <div class="card dept-card"><div class="card-icon">🩺</div><h3>General Medicine</h3><p>Everyday illnesses, fevers and chronic disease management.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
-        <div class="card dept-card"><div class="card-icon">🦴</div><h3>Orthopaedics</h3><p>Bone &amp; joint care, fractures and joint replacement guidance.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
-        <div class="card dept-card"><div class="card-icon">🤰</div><h3>Gynaecology</h3><p>Women's health, maternity care and safe deliveries.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
-        <div class="card dept-card"><div class="card-icon">❤️</div><h3>Cardiology</h3><p>Heart check-ups, ECG and cardiac condition management.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
-        <div class="card dept-card"><div class="card-icon">🔪</div><h3>General Surgery</h3><p>Safe, modern surgical procedures by experienced surgeons.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
-        <div class="card dept-card"><div class="card-icon">💪</div><h3>Physiotherapy</h3><p>Rehabilitation, pain management and physical therapy.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🦴</div><h3>Orthopaedics</h3><span class="dept-count">2 Specialists</span><p>Bone &amp; joint care, fractures and joint replacement guidance.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🤰</div><h3>Gynaecology</h3><span class="dept-count">1 Specialist</span><p>Women's health, maternity care and safe deliveries.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">❤️</div><h3>Cardiology</h3><span class="dept-count">1 Specialist</span><p>Heart check-ups, ECG and cardiac condition management.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🔪</div><h3>General Surgery</h3><span class="dept-count">1 Specialist</span><p>Safe, modern surgical procedures by experienced surgeons.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">💪</div><h3>Physiotherapy</h3><span class="dept-count">1 Specialist</span><p>Rehabilitation, pain management and physical therapy.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
         <div class="card dept-card"><div class="card-icon">🏥</div><h3>ICU &amp; Critical Care</h3><p>Round-the-clock intensive care for critical patients.</p><a href="#appointment" class="dept-link">Know More →</a></div>
         <div class="card dept-card"><div class="card-icon">🚑</div><h3>Emergency &amp; Trauma</h3><p>24×7 emergency care for accidents and urgent cases.</p><a href="tel:+911572271272" class="dept-link">Call Now →</a></div>
         <div class="card dept-card"><div class="card-icon">🩻</div><h3>Radiology &amp; Imaging</h3><p>Digital X-ray and ultrasound for accurate diagnosis.</p><a href="#appointment" class="dept-link">Book Test →</a></div>

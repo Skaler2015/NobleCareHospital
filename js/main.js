@@ -19,23 +19,46 @@ if (themeToggle) {
   });
 }
 
-// ---------- Header scroll state ----------
+// ---------- Header scroll state + progress bar + hero parallax ----------
 var header = document.getElementById('siteHeader');
-if (header) {
-  window.addEventListener('scroll', function () {
-    header.classList.toggle('scrolled', window.scrollY > 10);
-  }, { passive: true });
-}
+var scrollProgress = document.getElementById('scrollProgress');
+var parallaxEls = document.querySelectorAll('[data-parallax]');
+var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---------- Mobile menu ----------
+var onScroll = function () {
+  var y = window.scrollY;
+  if (header) header.classList.toggle('scrolled', y > 10);
+  if (scrollProgress) {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    scrollProgress.style.width = (max > 0 ? (y / max) * 100 : 0) + '%';
+  }
+  if (!reduceMotion) {
+    parallaxEls.forEach(function (el) {
+      el.style.transform = 'translateY(' + y * parseFloat(el.getAttribute('data-parallax')) + 'px)';
+    });
+  }
+};
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+// ---------- Mobile drawer menu ----------
 var navToggle = document.getElementById('navToggle');
+var navClose = document.getElementById('navClose');
+var drawerOverlay = document.getElementById('drawerOverlay');
 var nav = document.getElementById('nav');
 if (navToggle && nav) {
-  navToggle.addEventListener('click', function () {
-    nav.classList.toggle('open');
-  });
+  var setDrawer = function (open) {
+    nav.classList.toggle('open', open);
+    if (drawerOverlay) drawerOverlay.classList.toggle('show', open);
+  };
+  navToggle.addEventListener('click', function () { setDrawer(!nav.classList.contains('open')); });
+  if (navClose) navClose.addEventListener('click', function () { setDrawer(false); });
+  if (drawerOverlay) drawerOverlay.addEventListener('click', function () { setDrawer(false); });
   nav.addEventListener('click', function (e) {
-    if (e.target.tagName === 'A') nav.classList.remove('open');
+    if (e.target.tagName === 'A') setDrawer(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setDrawer(false);
   });
 }
 
