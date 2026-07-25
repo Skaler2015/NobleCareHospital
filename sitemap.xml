@@ -6,6 +6,21 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://noblecarehospital.com/blog/heart-health-tips.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://noblecarehospital.com/blog/diabetes-care.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://noblecarehospital.com/blog/pregnancy-care.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://noblecarehospital.com/privacy.html</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>

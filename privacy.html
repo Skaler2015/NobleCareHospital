@@ -6,6 +6,7 @@
   <title>Privacy Policy &amp; Disclaimer — Noble Care Hospital, Sikar</title>
   <meta name="description" content="Privacy policy and medical disclaimer for the Noble Care Hospital, Sikar website.">
   <meta name="robots" content="noindex, follow">
+  <script>(function(){var t=localStorage.getItem('nch-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Merriweather:wght@700;900&display=swap" rel="stylesheet">
@@ -20,9 +21,10 @@
         <span class="logo-mark">✚</span>
         <span class="logo-text">Noble Care <em>Hospital</em></span>
       </a>
-      <nav class="nav">
-        <a href="index.html">← Back to Home</a>
-      </nav>
+      <div class="header-actions">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+        <a href="index.html" class="btn btn-primary nav-cta">← Back to Home</a>
+      </div>
     </div>
   </header>
 
@@ -58,6 +60,6 @@
     </div>
   </footer>
 
-  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="js/main.js"></script>
 </body>
 </html>

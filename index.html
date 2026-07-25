@@ -8,11 +8,18 @@
   <meta name="keywords" content="hospital in Sikar, Noble Care Hospital, orthopaedic hospital Sikar, gynaecologist Sikar, cardiologist Sikar, emergency hospital Sikar">
   <link rel="canonical" href="https://noblecarehospital.com/">
 
-  <!-- Social sharing (Open Graph) -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Noble Care Hospital, Sikar — 24×7 Emergency & Multi-Speciality Care">
   <meta property="og:description" content="Trusted multi-speciality hospital at Bus Depot Tiraha, Sikar. Expert doctors, modern facilities, 24×7 emergency. Call 01572-271272.">
   <meta property="og:url" content="https://noblecarehospital.com/">
+
+  <script>
+    // Apply saved theme before paint to avoid a flash
+    (function () {
+      var t = localStorage.getItem('nch-theme');
+      if (t) document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +27,6 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230e7c86'/><path d='M42 22h16v20h20v16H58v20H42V58H22V42h20z' fill='white'/></svg>">
 
-  <!-- Structured data for Google -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -40,6 +46,24 @@
     "medicalSpecialty": ["Orthopedic", "Surgical", "Gynecologic", "Cardiovascular", "Physiotherapy", "Emergency"]
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {"@type": "Question", "name": "Is the emergency department at Noble Care Hospital open 24×7?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Emergency and trauma services at Noble Care Hospital, Sikar are available 24 hours a day, 7 days a week, including holidays. Call 01572-271272."}},
+      {"@type": "Question", "name": "How do I book an appointment at Noble Care Hospital?", "acceptedAnswer": {"@type": "Answer", "text": "Call 01572-271272, use the appointment form on the website, or visit the reception desk at Bus Depot Tiraha, Sikar."}},
+      {"@type": "Question", "name": "Where is Noble Care Hospital located?", "acceptedAnswer": {"@type": "Answer", "text": "Noble Care Hospital is located at Bus Depot Tiraha, Sikar, Rajasthan — a central and easy-to-reach location."}},
+      {"@type": "Question", "name": "Does Noble Care Hospital accept health insurance or government schemes?", "acceptedAnswer": {"@type": "Answer", "text": "The hospital assists patients with cashless treatment under major private insurance plans and government schemes such as ESIC, RGHS and Ayushman Bharat. Contact reception with your card to confirm eligibility."}},
+      {"@type": "Question", "name": "Is an ambulance service available?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, ambulance service is available. In an emergency call 01572-271272 and the team will assist immediately."}},
+      {"@type": "Question", "name": "Are diagnostic tests available in the hospital?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Noble Care Hospital has an in-house pathology lab, digital X-ray and ultrasound, so most tests are done within the hospital."}},
+      {"@type": "Question", "name": "Which specialities are available at Noble Care Hospital?", "acceptedAnswer": {"@type": "Answer", "text": "Key specialities include Orthopaedics, General Surgery, Gynaecology & Obstetrics, Cardiology, General Medicine and Physiotherapy, supported by 24×7 emergency care."}},
+      {"@type": "Question", "name": "Is there a pharmacy inside the hospital?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, an in-house pharmacy is available so patients can get prescribed medicines without leaving the hospital."}},
+      {"@type": "Question", "name": "Can I get a health check-up package at Noble Care Hospital?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Basic, cardiac and women's health check-up packages are available. Call 01572-271272 for current package details and prices."}},
+      {"@type": "Question", "name": "What should I do in a medical emergency in Sikar?", "acceptedAnswer": {"@type": "Answer", "text": "Call Noble Care Hospital at 01572-271272 or come directly to the 24×7 emergency department at Bus Depot Tiraha, Sikar."}}
+    ]
+  }
+  </script>
 </head>
 <body>
 
@@ -54,8 +78,8 @@
     </div>
   </div>
 
-  <!-- Header / Nav -->
-  <header class="header" id="top">
+  <!-- Header -->
+  <header class="header" id="siteHeader">
     <div class="container header-inner">
       <a href="#top" class="logo">
         <span class="logo-mark">✚</span>
@@ -63,115 +87,178 @@
       </a>
       <nav class="nav" id="nav">
         <a href="#about">About</a>
-        <a href="#services">Services</a>
-        <a href="#facilities">Facilities</a>
+        <a href="#departments">Departments</a>
         <a href="#doctors">Doctors</a>
+        <a href="#services">Services</a>
         <a href="#gallery">Gallery</a>
+        <a href="#blog">Blog</a>
         <a href="#faq">FAQ</a>
         <a href="#contact">Contact</a>
-        <a href="#appointment" class="btn btn-primary nav-cta">Book Appointment</a>
       </nav>
-      <button class="nav-toggle" id="navToggle" aria-label="Open menu">☰</button>
+      <div class="header-actions">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+        <a href="tel:+911572271272" class="btn-emergency">🚨 Emergency</a>
+        <a href="#appointment" class="btn btn-primary nav-cta">Book Appointment</a>
+        <button class="nav-toggle" id="navToggle" aria-label="Open menu">☰</button>
+      </div>
     </div>
   </header>
 
   <!-- Hero -->
-  <section class="hero" id="home">
+  <section class="hero" id="top">
     <div class="container hero-inner">
       <div class="hero-text">
-        <p class="eyebrow">Welcome to Noble Care Hospital, Sikar</p>
-        <h1>Compassionate Care.<br>Advanced Medicine.</h1>
-        <p class="hero-sub">Your health is our mission. Our experienced doctors, modern facilities and round-the-clock emergency services are here for you and your family — every day, every hour.</p>
-        <div class="hero-actions">
-          <a href="#appointment" class="btn btn-primary">Book an Appointment</a>
-          <a href="tel:+911572271272" class="btn btn-outline">📞 Emergency: 01572-271272</a>
+        <p class="eyebrow fade-up">Noble Care Hospital · Bus Depot Tiraha, Sikar</p>
+        <h1 class="fade-up d1">Compassionate Healthcare<br>for <em>Every Family</em></h1>
+        <p class="hero-sub fade-up d2">From 24×7 emergency and trauma care to expert consultations in Orthopaedics, Surgery, Gynaecology, Cardiology and Physiotherapy — modern facilities and experienced doctors, all under one roof in the heart of Sikar.</p>
+        <div class="hero-actions fade-up d3">
+          <a href="#appointment" class="btn btn-primary">Book Appointment</a>
+          <a href="tel:+911572271272" class="btn btn-outline">📞 Emergency Call</a>
+          <a href="#departments" class="btn btn-outline">View Departments</a>
+        </div>
+        <div class="hero-chips fade-up d3">
+          <span class="chip">🚑 24×7 Emergency</span>
+          <span class="chip">🏥 ICU &amp; Critical Care</span>
+          <span class="chip">🧪 In-house Lab</span>
+          <span class="chip">💊 24×7 Pharmacy</span>
         </div>
       </div>
       <div class="hero-card-stack">
-        <div class="hero-card">
-          <h3>🚑 24×7 Emergency</h3>
-          <p>Round-the-clock emergency &amp; ambulance services.</p>
+        <div class="hero-card fade-up d1">
+          <h3>🚑 Emergency &amp; Ambulance</h3>
+          <p>Round-the-clock emergency care with ambulance support.</p>
         </div>
-        <div class="hero-card">
-          <h3>🩺 Expert Doctors</h3>
+        <div class="hero-card fade-up d2">
+          <h3>🩺 Expert Doctors Team</h3>
           <p>Experienced specialists across all major departments.</p>
         </div>
-        <div class="hero-card">
+        <div class="hero-card fade-up d3">
           <h3>🧪 Modern Diagnostics</h3>
-          <p>In-house pathology, X-ray, ultrasound &amp; more.</p>
+          <p>Pathology, digital X-ray, ultrasound &amp; ECG in-house.</p>
         </div>
       </div>
     </div>
+    <a href="#stats" class="scroll-indicator" aria-label="Scroll down">⌄</a>
   </section>
 
-  <!-- Stats -->
-  <section class="stats">
+  <!-- Animated counters -->
+  <section class="stats" id="stats">
     <div class="container stats-inner">
-      <div class="stat"><strong>24×7</strong><span>Emergency Care</span></div>
-      <div class="stat"><strong>6+</strong><span>Specialist Doctors</span></div>
-      <div class="stat"><strong>5+</strong><span>Departments</span></div>
-      <div class="stat"><strong>1000s</strong><span>of Happy Patients</span></div>
+      <div class="stat"><strong><span class="counter" data-target="15">0</span>+</strong><span>Years of Experience</span></div>
+      <div class="stat"><strong><span class="counter" data-target="6">0</span>+</strong><span>Expert Doctors</span></div>
+      <div class="stat"><strong><span class="counter" data-target="50">0</span>+</strong><span>Hospital Beds</span></div>
+      <div class="stat"><strong><span class="counter" data-target="50000">0</span>+</strong><span>Patients Treated</span></div>
+      <div class="stat"><strong><span class="counter" data-target="5000">0</span>+</strong><span>Successful Surgeries</span></div>
     </div>
   </section>
 
   <!-- About -->
   <section class="section" id="about">
-    <div class="container about-inner">
+    <div class="container about-inner reveal">
       <div class="about-media" aria-hidden="true">
         <div class="about-badge">✚</div>
       </div>
       <div class="about-text">
-        <p class="eyebrow">About Us</p>
+        <p class="eyebrow">About Noble Care Hospital</p>
         <h2>Trusted Healthcare for the Whole Family</h2>
-        <p>Noble Care Hospital, located at Bus Depot Tiraha in the heart of Sikar, is a multi-speciality hospital committed to providing quality, affordable healthcare with compassion and integrity. From routine check-ups to surgeries and emergencies, our team treats every patient like family.</p>
+        <p>Located at Bus Depot Tiraha in the heart of Sikar, Noble Care Hospital is a multi-speciality hospital committed to quality, affordable healthcare delivered with compassion and integrity. From routine check-ups to surgeries and emergencies, our team treats every patient like family.</p>
         <ul class="checklist">
           <li>Multi-speciality OPD &amp; IPD services</li>
           <li>Fully equipped operation theatre &amp; ICU</li>
-          <li>In-house pharmacy and diagnostics</li>
+          <li>In-house pharmacy, lab and imaging</li>
+          <li>Cashless &amp; scheme support at reception</li>
           <li>Centrally located — easy to reach from anywhere in Sikar</li>
         </ul>
-        <a href="#contact" class="btn btn-primary">Get in Touch</a>
+        <a href="#appointment" class="btn btn-primary">Book a Visit</a>
+      </div>
+    </div>
+
+    <!-- Vision / Mission / Values -->
+    <div class="container">
+      <div class="grid grid-3 vmv-grid reveal">
+        <div class="vmv-card">
+          <div class="vmv-icon">🎯</div>
+          <h3>Our Mission</h3>
+          <p>To provide quality, affordable and ethical healthcare to every patient — with the warmth and respect their family would give them.</p>
+        </div>
+        <div class="vmv-card">
+          <div class="vmv-icon">🔭</div>
+          <h3>Our Vision</h3>
+          <p>To be the most trusted hospital in the Sikar region — known for clinical excellence, modern facilities and compassionate service.</p>
+        </div>
+        <div class="vmv-card">
+          <div class="vmv-icon">🤝</div>
+          <h3>Our Values</h3>
+          <p>Compassion first. Honesty in advice. Safety in every procedure. Respect for every patient, from every background.</p>
+        </div>
+      </div>
+
+      <!-- Journey timeline -->
+      <div class="timeline reveal">
+        <div class="timeline-item">
+          <h3>🏥 Hospital Established</h3>
+          <p>Noble Care Hospital opens its doors at Bus Depot Tiraha, Sikar with a commitment to honest, affordable care.</p>
+        </div>
+        <div class="timeline-item">
+          <h3>⚕️ Operation Theatre &amp; ICU</h3>
+          <p>Fully equipped operation theatre and critical care unit added for surgical and emergency cases.</p>
+        </div>
+        <div class="timeline-item">
+          <h3>🩺 New Specialities Added</h3>
+          <p>Orthopaedics, General Surgery, Gynaecology, Cardiology and Physiotherapy grow into full departments.</p>
+        </div>
+        <div class="timeline-item">
+          <h3>❤️ Serving Sikar Today</h3>
+          <p>Thousands of families trust Noble Care Hospital for their everyday and emergency healthcare needs.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Departments -->
+  <section class="section section-alt" id="departments">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Departments</p>
+        <h2>Centres of Care</h2>
+        <p>Comprehensive medical departments under one roof.</p>
+      </div>
+      <div class="grid grid-4 reveal">
+        <div class="card dept-card"><div class="card-icon">🩺</div><h3>General Medicine</h3><p>Everyday illnesses, fevers and chronic disease management.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🦴</div><h3>Orthopaedics</h3><p>Bone &amp; joint care, fractures and joint replacement guidance.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🤰</div><h3>Gynaecology</h3><p>Women's health, maternity care and safe deliveries.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">❤️</div><h3>Cardiology</h3><p>Heart check-ups, ECG and cardiac condition management.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🔪</div><h3>General Surgery</h3><p>Safe, modern surgical procedures by experienced surgeons.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">💪</div><h3>Physiotherapy</h3><p>Rehabilitation, pain management and physical therapy.</p><a href="#appointment" class="dept-link">Book Consultation →</a></div>
+        <div class="card dept-card"><div class="card-icon">🏥</div><h3>ICU &amp; Critical Care</h3><p>Round-the-clock intensive care for critical patients.</p><a href="#appointment" class="dept-link">Know More →</a></div>
+        <div class="card dept-card"><div class="card-icon">🚑</div><h3>Emergency &amp; Trauma</h3><p>24×7 emergency care for accidents and urgent cases.</p><a href="tel:+911572271272" class="dept-link">Call Now →</a></div>
+        <div class="card dept-card"><div class="card-icon">🩻</div><h3>Radiology &amp; Imaging</h3><p>Digital X-ray and ultrasound for accurate diagnosis.</p><a href="#appointment" class="dept-link">Book Test →</a></div>
+        <div class="card dept-card"><div class="card-icon">🔬</div><h3>Laboratory</h3><p>In-house pathology lab for fast, reliable test reports.</p><a href="#appointment" class="dept-link">Book Test →</a></div>
+        <div class="card dept-card"><div class="card-icon">💊</div><h3>Pharmacy</h3><p>In-house pharmacy for prescribed medicines, day and night.</p><a href="#contact" class="dept-link">Visit Us →</a></div>
+        <div class="card dept-card"><div class="card-icon">🧒</div><h3>Vaccination</h3><p>Immunisation services for children and adults.</p><a href="#appointment" class="dept-link">Book Slot →</a></div>
       </div>
     </div>
   </section>
 
   <!-- Services -->
-  <section class="section section-alt" id="services">
+  <section class="section" id="services">
     <div class="container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">Our Services</p>
-        <h2>Departments &amp; Specialities</h2>
-        <p>Comprehensive medical care under one roof.</p>
+        <h2>Everything a Patient Needs</h2>
       </div>
-      <div class="grid grid-3">
-        <div class="card"><div class="card-icon">🦴</div><h3>Orthopaedics</h3><p>Bone &amp; joint care, fracture management and joint replacement guidance.</p></div>
-        <div class="card"><div class="card-icon">🔪</div><h3>General Surgery</h3><p>Safe, modern surgical care with experienced surgeons.</p></div>
-        <div class="card"><div class="card-icon">🤰</div><h3>Gynaecology &amp; Obstetrics</h3><p>Women's health, safe deliveries and complete maternity care.</p></div>
-        <div class="card"><div class="card-icon">❤️</div><h3>Cardiology</h3><p>Heart check-ups, ECG, and expert management of cardiac conditions.</p></div>
-        <div class="card"><div class="card-icon">💪</div><h3>Physiotherapy</h3><p>Rehabilitation, pain management and physical therapy programs.</p></div>
-        <div class="card"><div class="card-icon">🩺</div><h3>General Medicine</h3><p>Everyday illnesses, chronic disease management and preventive care.</p></div>
-        <div class="card"><div class="card-icon">🧪</div><h3>Pathology &amp; Diagnostics</h3><p>Blood tests, X-ray, ultrasound and full-body health packages.</p></div>
-        <div class="card"><div class="card-icon">🚑</div><h3>24×7 Emergency &amp; Trauma</h3><p>Immediate care for accidents and medical emergencies, any time.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Facilities -->
-  <section class="section" id="facilities">
-    <div class="container">
-      <div class="section-head">
-        <p class="eyebrow">Facilities</p>
-        <h2>Modern Infrastructure, Complete Care</h2>
-        <p>Everything a patient needs — under one roof.</p>
-      </div>
-      <div class="grid grid-4 facilities-grid">
-        <div class="facility">🛏️ <span>General &amp; Private Wards</span></div>
-        <div class="facility">🏥 <span>ICU &amp; Critical Care</span></div>
-        <div class="facility">🩻 <span>X-Ray &amp; Imaging</span></div>
-        <div class="facility">🔬 <span>Pathology Lab</span></div>
+      <div class="grid grid-4 reveal">
+        <div class="facility">🚑 <span>24×7 Emergency</span></div>
+        <div class="facility">🚐 <span>Ambulance Service</span></div>
         <div class="facility">⚕️ <span>Operation Theatre</span></div>
-        <div class="facility">🚑 <span>Ambulance Service</span></div>
+        <div class="facility">🔬 <span>Laboratory</span></div>
+        <div class="facility">🩻 <span>Digital X-Ray</span></div>
+        <div class="facility">🖥️ <span>Ultrasound</span></div>
+        <div class="facility">📈 <span>ECG</span></div>
         <div class="facility">💊 <span>24×7 Pharmacy</span></div>
+        <div class="facility">💉 <span>Vaccination</span></div>
+        <div class="facility">🩺 <span>Health Check-ups</span></div>
+        <div class="facility">🛏️ <span>General &amp; Private Wards</span></div>
         <div class="facility">🅿️ <span>Parking Facility</span></div>
       </div>
     </div>
@@ -179,10 +266,16 @@
 
   <!-- Insurance & Schemes -->
   <section class="insurance-strip">
-    <div class="container insurance-inner">
+    <div class="container insurance-inner reveal">
       <div>
         <h2>💳 Insurance &amp; Government Scheme Support</h2>
-        <p>We assist patients with cashless treatment under major private health insurance plans and government health schemes. Please contact our reception with your card or policy details to check eligibility.</p>
+        <p>We assist patients with cashless treatment under major private health insurance plans and government health schemes. Bring your card or policy details to reception to check eligibility.</p>
+        <div class="scheme-chips">
+          <span class="chip">Ayushman Bharat</span>
+          <span class="chip">RGHS</span>
+          <span class="chip">ESIC</span>
+          <span class="chip">Cashless Insurance</span>
+        </div>
       </div>
       <a href="tel:+911572271272" class="btn btn-light">Call to Check Eligibility</a>
     </div>
@@ -191,53 +284,72 @@
   <!-- Doctors -->
   <section class="section section-alt" id="doctors">
     <div class="container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">Our Team</p>
         <h2>Meet Our Doctors</h2>
         <p>Experienced specialists dedicated to your health.</p>
       </div>
-      <div class="grid grid-3">
-        <div class="card doctor-card">
+
+      <div class="doctor-tools reveal">
+        <input type="search" class="doctor-search" id="doctorSearch" placeholder="🔍 Search doctor by name…">
+        <div class="filter-btns" id="doctorFilters">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="ortho">Orthopaedics</button>
+          <button class="filter-btn" data-filter="surgery">Surgery</button>
+          <button class="filter-btn" data-filter="gynae">Gynaecology</button>
+          <button class="filter-btn" data-filter="cardio">Cardiology</button>
+          <button class="filter-btn" data-filter="physio">Physiotherapy</button>
+        </div>
+      </div>
+
+      <div class="grid grid-3" id="doctorGrid">
+        <div class="card doctor-card reveal" data-dept="ortho" data-name="dr d p choudhary">
           <div class="doctor-avatar">👨‍⚕️</div>
           <h3>Dr. D. P. Choudhary</h3>
           <p class="doctor-role">Orthopaedics</p>
           <p>Bone &amp; joint care, trauma and fracture management.</p>
-          <p class="doctor-timing">🕑 OPD: Call for timings</p>
+          <p class="doctor-meta">🗣️ Hindi · English<br>🕑 OPD: Call for timings</p>
+          <a href="#appointment" class="btn btn-outline btn-block">Book Appointment</a>
         </div>
-        <div class="card doctor-card">
+        <div class="card doctor-card reveal" data-dept="surgery" data-name="dr mahesh rao">
           <div class="doctor-avatar">👨‍⚕️</div>
           <h3>Dr. Mahesh Rao</h3>
           <p class="doctor-role">General Surgery</p>
           <p>Safe, modern surgical care and procedures.</p>
-          <p class="doctor-timing">🕑 OPD: Call for timings</p>
+          <p class="doctor-meta">🗣️ Hindi · English<br>🕑 OPD: Call for timings</p>
+          <a href="#appointment" class="btn btn-outline btn-block">Book Appointment</a>
         </div>
-        <div class="card doctor-card">
+        <div class="card doctor-card reveal" data-dept="ortho" data-name="dr sanjeev choudhary">
           <div class="doctor-avatar">👨‍⚕️</div>
           <h3>Dr. Sanjeev Choudhary</h3>
           <p class="doctor-role">Orthopaedics</p>
           <p>Joint care, sports injuries and orthopaedic treatment.</p>
-          <p class="doctor-timing">🕑 OPD: Call for timings</p>
+          <p class="doctor-meta">🗣️ Hindi · English<br>🕑 OPD: Call for timings</p>
+          <a href="#appointment" class="btn btn-outline btn-block">Book Appointment</a>
         </div>
-        <div class="card doctor-card">
+        <div class="card doctor-card reveal" data-dept="gynae" data-name="dr sapna kaswan">
           <div class="doctor-avatar">👩‍⚕️</div>
           <h3>Dr. Sapna Kaswan</h3>
           <p class="doctor-role">Obs &amp; Gynae</p>
           <p>Maternity care, safe deliveries and women's health.</p>
-          <p class="doctor-timing">🕑 OPD: Call for timings</p>
+          <p class="doctor-meta">🗣️ Hindi · English<br>🕑 OPD: Call for timings</p>
+          <a href="#appointment" class="btn btn-outline btn-block">Book Appointment</a>
         </div>
-        <div class="card doctor-card">
+        <div class="card doctor-card reveal" data-dept="cardio" data-name="dr rakesh ola">
           <div class="doctor-avatar">👨‍⚕️</div>
           <h3>Dr. Rakesh Ola</h3>
           <p class="doctor-role">Cardiology</p>
           <p>Heart check-ups and management of cardiac conditions.</p>
-          <p class="doctor-timing">🕑 OPD: Call for timings</p>
+          <p class="doctor-meta">🗣️ Hindi · English<br>🕑 OPD: Call for timings</p>
+          <a href="#appointment" class="btn btn-outline btn-block">Book Appointment</a>
         </div>
-        <div class="card doctor-card">
+        <div class="card doctor-card reveal" data-dept="physio" data-name="dr m d kajla">
           <div class="doctor-avatar">👨‍⚕️</div>
           <h3>Dr. M. D. Kajla</h3>
           <p class="doctor-role">Physiotherapy</p>
           <p>Rehabilitation, pain relief and physical therapy.</p>
-          <p class="doctor-timing">🕑 OPD: Call for timings</p>
+          <p class="doctor-meta">🗣️ Hindi · English<br>🕑 OPD: Call for timings</p>
+          <a href="#appointment" class="btn btn-outline btn-block">Book Appointment</a>
         </div>
       </div>
     </div>
@@ -246,12 +358,12 @@
   <!-- Health Packages -->
   <section class="section" id="packages">
     <div class="container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">Health Packages</p>
         <h2>Preventive Health Check-ups</h2>
         <p>Regular check-ups help catch problems early. Call us for current package prices.</p>
       </div>
-      <div class="grid grid-3">
+      <div class="grid grid-3 reveal">
         <div class="card package-card">
           <div class="card-icon">🩺</div>
           <h3>Basic Health Check</h3>
@@ -292,77 +404,152 @@
   <!-- Gallery -->
   <section class="section section-alt" id="gallery">
     <div class="container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">Gallery</p>
         <h2>A Look Inside Our Hospital</h2>
         <p>Photos coming soon — visit us at Bus Depot Tiraha, Sikar.</p>
       </div>
-      <div class="grid grid-3 gallery-grid">
-        <div class="gallery-tile"><span>🏥</span>Hospital Building</div>
-        <div class="gallery-tile"><span>🛎️</span>Reception</div>
-        <div class="gallery-tile"><span>🛏️</span>Patient Wards</div>
-        <div class="gallery-tile"><span>⚕️</span>Operation Theatre</div>
-        <div class="gallery-tile"><span>🏥</span>ICU</div>
-        <div class="gallery-tile"><span>🔬</span>Laboratory</div>
+      <div class="gallery-filters reveal" id="galleryFilters">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="building">Building</button>
+        <button class="filter-btn" data-filter="care">Patient Care</button>
+        <button class="filter-btn" data-filter="clinical">Clinical Areas</button>
+        <button class="filter-btn" data-filter="events">Events</button>
+      </div>
+      <div class="grid grid-4 reveal" id="galleryGrid">
+        <div class="gallery-tile" data-cat="building" data-title="Hospital Building"><span>🏥</span>Hospital Building</div>
+        <div class="gallery-tile" data-cat="care" data-title="Reception"><span>🛎️</span>Reception</div>
+        <div class="gallery-tile" data-cat="care" data-title="Patient Wards"><span>🛏️</span>Patient Wards</div>
+        <div class="gallery-tile" data-cat="clinical" data-title="Operation Theatre"><span>⚕️</span>Operation Theatre</div>
+        <div class="gallery-tile" data-cat="clinical" data-title="ICU"><span>🏥</span>ICU</div>
+        <div class="gallery-tile" data-cat="clinical" data-title="Laboratory"><span>🔬</span>Laboratory</div>
+        <div class="gallery-tile" data-cat="clinical" data-title="Emergency"><span>🚑</span>Emergency</div>
+        <div class="gallery-tile" data-cat="events" data-title="Health Camps"><span>⛺</span>Health Camps</div>
       </div>
     </div>
   </section>
 
-  <!--
-    Patient Testimonials — enable this section once you have real patient
-    feedback (with their permission). Replace the sample structure below.
-
+  <!-- Reviews CTA -->
   <section class="section" id="testimonials">
     <div class="container">
-      <div class="section-head">
-        <p class="eyebrow">Testimonials</p>
+      <div class="section-head reveal">
+        <p class="eyebrow">Patient Trust</p>
         <h2>What Our Patients Say</h2>
       </div>
-      <div class="grid grid-3">
-        <div class="card"><p>"Patient's feedback here..."</p><p class="doctor-role">— Patient Name, Sikar</p></div>
+      <div class="reviews-cta reveal">
+        <div class="stars">⭐⭐⭐⭐⭐</div>
+        <p>Thousands of families across Sikar trust Noble Care Hospital for their healthcare. Read genuine patient experiences on Google, or share your own after your visit.</p>
+        <a href="https://www.google.com/search?q=Noble+Care+Hospital+Sikar+reviews" target="_blank" rel="noopener" class="btn btn-primary">Read Google Reviews</a>
+      </div>
+      <!--
+        Written testimonials section: add real patient feedback here
+        (with the patient's permission) and this block is ready to use.
+
+      <div class="grid grid-3 reveal" style="margin-top:34px">
+        <div class="card"><p>"Patient feedback here…"</p><p class="doctor-role">— Patient Name, Sikar</p></div>
+      </div>
+      -->
+    </div>
+  </section>
+
+  <!-- Blog -->
+  <section class="section section-alt" id="blog">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Health Blog</p>
+        <h2>Health Tips from Our Team</h2>
+        <p>Simple, reliable health advice for you and your family.</p>
+      </div>
+      <div class="grid grid-3 reveal">
+        <div class="card blog-card">
+          <div class="blog-cover">❤️</div>
+          <div class="blog-body">
+            <span class="blog-tag">Heart Health</span>
+            <h3>5 Everyday Habits for a Healthy Heart</h3>
+            <p>Small daily choices — food, walking, sleep — can protect your heart for years to come.</p>
+            <a href="blog/heart-health-tips.html" class="dept-link">Read Article →</a>
+          </div>
+        </div>
+        <div class="card blog-card">
+          <div class="blog-cover">🍎</div>
+          <div class="blog-body">
+            <span class="blog-tag">Diabetes</span>
+            <h3>Living Well with Diabetes</h3>
+            <p>Understanding blood sugar, diet and routine check-ups — a simple guide for patients and families.</p>
+            <a href="blog/diabetes-care.html" class="dept-link">Read Article →</a>
+          </div>
+        </div>
+        <div class="card blog-card">
+          <div class="blog-cover">🤰</div>
+          <div class="blog-body">
+            <span class="blog-tag">Pregnancy</span>
+            <h3>A Healthy Pregnancy, Month by Month</h3>
+            <p>What every expecting mother should know about check-ups, nutrition and warning signs.</p>
+            <a href="blog/pregnancy-care.html" class="dept-link">Read Article →</a>
+          </div>
+        </div>
       </div>
     </div>
   </section>
-  -->
 
   <!-- FAQ -->
   <section class="section" id="faq">
     <div class="container faq-container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">FAQ</p>
         <h2>Frequently Asked Questions</h2>
       </div>
-      <details class="faq-item">
-        <summary>Is the emergency department open 24×7?</summary>
-        <p>Yes. Our emergency and trauma services are available 24 hours a day, 7 days a week, including holidays. In an emergency, call us at <a href="tel:+911572271272">01572-271272</a> or come directly to the hospital.</p>
-      </details>
-      <details class="faq-item">
-        <summary>How do I book an appointment?</summary>
-        <p>You can call us at <a href="tel:+911572271272">01572-271272</a>, use the appointment form on this website, or visit the reception desk directly. Our team will confirm your appointment with the concerned doctor.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Where is Noble Care Hospital located?</summary>
-        <p>We are located at Bus Depot Tiraha, Sikar, Rajasthan — a central, easy-to-reach location. See the map in the Contact section below for directions.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Do you accept health insurance or government schemes?</summary>
-        <p>We assist patients with major private health insurance plans and government health schemes. Please bring your insurance card or scheme card to the reception, and our team will guide you on eligibility and the cashless process.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Are diagnostic tests available in the hospital?</summary>
-        <p>Yes. We have an in-house pathology lab, X-ray and imaging services, so most tests can be done without leaving the hospital.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Is an ambulance service available?</summary>
-        <p>Yes, ambulance service is available. In an emergency, call <a href="tel:+911572271272">01572-271272</a> and our team will assist you immediately.</p>
-      </details>
+
+      <h3 class="faq-group-title">🏥 General</h3>
+      <details class="faq-item"><summary>Is the emergency department open 24×7?</summary><p>Yes. Our emergency and trauma services are available 24 hours a day, 7 days a week, including holidays. In an emergency, call <a href="tel:+911572271272">01572-271272</a> or come directly to the hospital.</p></details>
+      <details class="faq-item"><summary>Where is Noble Care Hospital located?</summary><p>We are at Bus Depot Tiraha, Sikar, Rajasthan — a central, easy-to-reach location. Use the map in the Contact section for directions.</p></details>
+      <details class="faq-item"><summary>What are the OPD timings?</summary><p>General OPD runs from 9:00 AM to 8:00 PM. Individual doctor timings vary — please call <a href="tel:+911572271272">01572-271272</a> to confirm before visiting.</p></details>
+      <details class="faq-item"><summary>Is parking available at the hospital?</summary><p>Yes, parking space is available for patients and visitors at the hospital premises.</p></details>
+      <details class="faq-item"><summary>Are visitors allowed to meet admitted patients?</summary><p>Yes, during designated visiting hours. Please check with reception for current visiting times, as they may change for patient safety.</p></details>
+      <details class="faq-item"><summary>How can I contact the hospital?</summary><p>Call <a href="tel:+911572271272">01572-271272</a> or email <a href="mailto:noblesikar@gmail.com">noblesikar@gmail.com</a>. You can also visit us directly at Bus Depot Tiraha, Sikar.</p></details>
+
+      <h3 class="faq-group-title">📅 Appointments</h3>
+      <details class="faq-item"><summary>How do I book an appointment?</summary><p>Call us at <a href="tel:+911572271272">01572-271272</a>, use the appointment form on this website, or visit the reception desk. Our team will confirm your appointment with the concerned doctor.</p></details>
+      <details class="faq-item"><summary>Can I walk in without an appointment?</summary><p>Yes, walk-in patients are seen in OPD. However, booking in advance reduces your waiting time and confirms the doctor's availability.</p></details>
+      <details class="faq-item"><summary>What should I bring to my appointment?</summary><p>Bring any previous prescriptions, test reports, discharge summaries and the list of medicines you currently take. This helps the doctor give you the best advice.</p></details>
+      <details class="faq-item"><summary>How do I cancel or reschedule an appointment?</summary><p>Simply call <a href="tel:+911572271272">01572-271272</a> and our reception team will reschedule your appointment at a convenient time.</p></details>
+      <details class="faq-item"><summary>Do you offer second opinions?</summary><p>Yes. You are welcome to consult our specialists for a second opinion on any diagnosis or treatment plan. Bring your existing reports for review.</p></details>
+      <details class="faq-item"><summary>Can I consult for someone else (an elderly parent or child)?</summary><p>Yes. Family members can accompany patients, and for minors a parent or guardian should be present during consultation.</p></details>
+
+      <h3 class="faq-group-title">🩺 Doctors &amp; Departments</h3>
+      <details class="faq-item"><summary>Which specialities are available?</summary><p>Orthopaedics, General Surgery, Gynaecology &amp; Obstetrics, Cardiology, General Medicine and Physiotherapy — supported by 24×7 emergency, ICU, lab, imaging and pharmacy.</p></details>
+      <details class="faq-item"><summary>Is there a bone and joint (orthopaedic) specialist?</summary><p>Yes. Dr. D. P. Choudhary and Dr. Sanjeev Choudhary handle orthopaedic cases including fractures, joint pain and sports injuries.</p></details>
+      <details class="faq-item"><summary>Is maternity and delivery care available?</summary><p>Yes. Dr. Sapna Kaswan (Obs &amp; Gynae) provides complete maternity care, including antenatal check-ups and safe deliveries.</p></details>
+      <details class="faq-item"><summary>Is there a heart specialist at the hospital?</summary><p>Yes. Dr. Rakesh Ola (Cardiology) manages heart check-ups, ECG and cardiac conditions.</p></details>
+      <details class="faq-item"><summary>Do you have physiotherapy services?</summary><p>Yes. Dr. M. D. Kajla provides physiotherapy for rehabilitation, joint pain, back pain and post-surgery recovery.</p></details>
+      <details class="faq-item"><summary>Which languages do the doctors speak?</summary><p>Our doctors and staff speak Hindi and English, so you can discuss your health comfortably.</p></details>
+
+      <h3 class="faq-group-title">🏨 Facilities</h3>
+      <details class="faq-item"><summary>Does the hospital have an ICU?</summary><p>Yes, we have an ICU with round-the-clock monitoring for critical patients.</p></details>
+      <details class="faq-item"><summary>Are lab tests done inside the hospital?</summary><p>Yes. Our in-house pathology lab handles routine blood tests and more, with quick reporting.</p></details>
+      <details class="faq-item"><summary>Is X-ray and ultrasound available?</summary><p>Yes, digital X-ray and ultrasound services are available in-house for accurate and quick diagnosis.</p></details>
+      <details class="faq-item"><summary>Is there a pharmacy in the hospital?</summary><p>Yes, our in-house pharmacy provides prescribed medicines so you don't have to search outside.</p></details>
+      <details class="faq-item"><summary>How do I call an ambulance?</summary><p>Call <a href="tel:+911572271272">01572-271272</a> — our team will arrange the ambulance and prepare the emergency department for arrival.</p></details>
+      <details class="faq-item"><summary>Are private rooms available for admitted patients?</summary><p>Yes, both general ward beds and private rooms are available. Ask reception about availability at the time of admission.</p></details>
+
+      <h3 class="faq-group-title">💳 Insurance &amp; Billing</h3>
+      <details class="faq-item"><summary>Which government schemes are supported?</summary><p>We assist patients under schemes such as Ayushman Bharat, RGHS and ESIC. Bring your scheme card to reception to confirm eligibility for your treatment.</p></details>
+      <details class="faq-item"><summary>Is cashless treatment available with private insurance?</summary><p>We support cashless treatment with major private insurers. Share your policy details at reception and our team will guide you through the approval process.</p></details>
+      <details class="faq-item"><summary>What documents are needed for insurance or scheme admission?</summary><p>Typically your scheme/insurance card, a government photo ID (Aadhaar), and any referral documents if applicable. Reception will confirm the exact list for your case.</p></details>
+      <details class="faq-item"><summary>Can I get a cost estimate before a surgery or procedure?</summary><p>Yes. After the doctor advises a procedure, our team will provide an estimate of the expected expenses before you decide.</p></details>
+      <details class="faq-item"><summary>What payment methods are accepted?</summary><p>Cash, UPI and card payments are accepted at the billing counter.</p></details>
+
+      <h3 class="faq-group-title">🚨 Emergency</h3>
+      <details class="faq-item"><summary>What should I do in a medical emergency?</summary><p>Call <a href="tel:+911572271272">01572-271272</a> immediately or come straight to our emergency department — it is open 24×7. Do not wait for an appointment in an emergency.</p></details>
+      <details class="faq-item"><summary>Do you handle accident and trauma cases?</summary><p>Yes. Our emergency team handles road accidents, fractures and trauma cases round the clock, with orthopaedic and surgical support available.</p></details>
+      <details class="faq-item"><summary>My patient is serious — can you help with referral if needed?</summary><p>Yes. Our first priority is stabilising the patient. If higher-centre care is ever needed, our team helps arrange safe transfer with full medical records.</p></details>
     </div>
   </section>
 
   <!-- Appointment -->
   <section class="section section-alt" id="appointment">
     <div class="container appointment-inner">
-      <div class="appointment-text">
+      <div class="appointment-text reveal">
         <p class="eyebrow">Book Appointment</p>
         <h2>We're Here to Help You</h2>
         <p>Fill in the form and our team will call you back to confirm your appointment. For emergencies, please call us directly.</p>
@@ -371,7 +558,7 @@
           <a href="mailto:noblesikar@gmail.com" class="btn btn-whatsapp">✉️ Email Us</a>
         </div>
       </div>
-      <form class="appointment-form" id="appointmentForm">
+      <form class="appointment-form reveal" id="appointmentForm">
         <div class="form-row">
           <input type="text" name="name" placeholder="Your Name *" required>
           <input type="tel" name="phone" placeholder="Mobile Number *" pattern="[0-9+ ]{10,15}" required>
@@ -399,22 +586,26 @@
   <!-- Contact -->
   <section class="section" id="contact">
     <div class="container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">Contact Us</p>
         <h2>Visit Noble Care Hospital</h2>
       </div>
-      <div class="grid grid-3 contact-grid">
+      <div class="grid grid-3 contact-grid reveal">
         <div class="card"><div class="card-icon">📍</div><h3>Address</h3><p>Noble Care Hospital,<br>Bus Depot Tiraha,<br>Sikar, Rajasthan</p></div>
-        <div class="card"><div class="card-icon">📞</div><h3>Phone</h3><p><a href="tel:+911572271272">01572-271272</a><br><a href="mailto:noblesikar@gmail.com">noblesikar@gmail.com</a></p></div>
-        <div class="card"><div class="card-icon">🕑</div><h3>Timings</h3><p>OPD: 9:00 AM – 8:00 PM<br>Emergency: 24×7</p></div>
+        <div class="card"><div class="card-icon">📞</div><h3>Phone &amp; Email</h3><p><a href="tel:+911572271272">01572-271272</a><br><a href="mailto:noblesikar@gmail.com">noblesikar@gmail.com</a></p></div>
+        <div class="card"><div class="card-icon">🕑</div><h3>Timings</h3><p>OPD: 9:00 AM – 8:00 PM<br>Emergency &amp; Pharmacy: 24×7</p></div>
       </div>
-      <div class="map-wrap">
+      <div class="map-wrap reveal">
         <iframe
           title="Noble Care Hospital location on Google Maps"
           src="https://www.google.com/maps?q=Noble+Care+Hospital,+Bus+Depot+Tiraha,+Sikar,+Rajasthan&output=embed"
           loading="lazy"
           referrerpolicy="no-referrer-when-downgrade"
           allowfullscreen></iframe>
+      </div>
+      <div class="map-actions reveal">
+        <a class="btn btn-primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=Noble+Care+Hospital,+Bus+Depot+Tiraha,+Sikar,+Rajasthan">🧭 Get Directions</a>
+        <a class="btn btn-outline" href="tel:+911572271272">📞 Click to Call</a>
       </div>
     </div>
   </section>
@@ -423,23 +614,34 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <a href="#top" class="logo logo-footer"><span class="logo-mark">✚</span> Noble Care <em>Hospital</em></a>
-        <p>Compassionate care, advanced medicine — serving Sikar 24×7.</p>
+        <a href="#top" class="logo logo-footer"><span class="logo-mark">✚</span>&nbsp;Noble Care <em>Hospital</em></a>
+        <p>Compassionate care, advanced medicine — serving Sikar 24×7 from Bus Depot Tiraha.</p>
+        <p>🚨 Emergency: <a href="tel:+911572271272" style="display:inline">01572-271272</a></p>
       </div>
       <div>
         <h4>Quick Links</h4>
         <a href="#about">About Us</a>
-        <a href="#services">Services</a>
         <a href="#doctors">Doctors</a>
         <a href="#packages">Health Packages</a>
+        <a href="#blog">Health Blog</a>
         <a href="#faq">FAQ</a>
         <a href="#appointment">Book Appointment</a>
       </div>
       <div>
+        <h4>Departments</h4>
+        <a href="#departments">Orthopaedics</a>
+        <a href="#departments">General Surgery</a>
+        <a href="#departments">Gynaecology</a>
+        <a href="#departments">Cardiology</a>
+        <a href="#departments">Physiotherapy</a>
+        <a href="#departments">Emergency &amp; ICU</a>
+      </div>
+      <div>
         <h4>Contact</h4>
-        <p>📞 <a href="tel:+911572271272">01572-271272</a></p>
-        <p>✉️ <a href="mailto:noblesikar@gmail.com">noblesikar@gmail.com</a></p>
+        <p>📞 <a href="tel:+911572271272" style="display:inline">01572-271272</a></p>
+        <p>✉️ <a href="mailto:noblesikar@gmail.com" style="display:inline">noblesikar@gmail.com</a></p>
         <p>📍 Bus Depot Tiraha, Sikar, Rajasthan</p>
+        <p>🕑 OPD 9 AM – 8 PM · Emergency 24×7</p>
       </div>
     </div>
     <div class="footer-bottom">
@@ -450,7 +652,22 @@
     </div>
   </footer>
 
-  <a href="tel:+911572271272" class="fab" aria-label="Call hospital">📞</a>
+  <!-- Floating buttons -->
+  <div class="fab-stack">
+    <button class="fab fab-top" id="backTop" aria-label="Back to top">↑</button>
+    <a class="fab fab-map" target="_blank" rel="noopener" aria-label="Get directions" href="https://www.google.com/maps/dir/?api=1&destination=Noble+Care+Hospital,+Bus+Depot+Tiraha,+Sikar,+Rajasthan">🧭</a>
+    <a class="fab fab-call" href="tel:+911572271272" aria-label="Call hospital">📞</a>
+  </div>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox-content">
+      <button class="lightbox-close" id="lightboxClose" aria-label="Close">✕</button>
+      <span id="lightboxIcon">🏥</span>
+      <h3 id="lightboxTitle">Hospital</h3>
+      <p style="color:var(--muted);margin-top:8px">Real photos coming soon — visit us at Bus Depot Tiraha, Sikar.</p>
+    </div>
+  </div>
 
   <script src="js/main.js"></script>
 </body>
