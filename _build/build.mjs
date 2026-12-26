@@ -205,7 +205,7 @@ ${o.body}
   {
     const p = base + 'index.html';
     const facts = [H.established && [T(`${H.established} से`, `Since ${H.established}`), T('सीकर की सेवा में', 'Serving Sikar')], H.beds && [H.beds, T('बेड', 'Beds')], H.surgeries && [H.surgeries, T('सर्जरी', 'Surgeries')], H.googleRating && [`${H.googleRating} / 5`, T(`Google रेटिंग${H.googleReviews ? `, ${H.googleReviews} रिव्यू` : ''}`, `Google rating${H.googleReviews ? `, ${H.googleReviews} reviews` : ''}`)]].filter(Boolean);
-    const heroImg = has('images/hero.jpg') ? rel(p, 'images/hero.jpg') : null;
+    const heroImg = has('images/hero.jpg') ? rel(p, 'images/hero.jpg') + '?v=' + ver('images/hero.jpg') : null;
     const schemeSection = schemes.length ? `<div class="cards">${schemes.map((s) => `<article class="card"><h3><a href="${rel(p, `${base}schemes/${s.slug}.html`)}">${t(s.name)}</a></h3><p>${t(s.full)}</p>${list(s.docs.slice(0, 3))}</article>`).join('')}</div>`
       : `<div class="ask"><div><h3>${T('आने से पहले ये काग़ज़ साथ रखें', 'Keep these papers ready')}</h3>${list(C.commonDocs)}</div><div class="ask-box">${icon('shield', 'big')}<p>${T('अपनी योजना या बीमा का नाम भेजें। अस्पताल बताएगा कि वह अभी मान्य है या नहीं।', 'Send us the name of your scheme or insurance. The hospital will tell you whether it is accepted now.')}</p><a class="btn main" href="${waText(T('नमस्ते, मुझे जानना है कि यह योजना Noble Care Hospital में मान्य है या नहीं: ', 'Hello, please tell me if this scheme is accepted at Noble Care Hospital: '))}">${icon('whatsapp')}${T('योजना की मान्यता पूछें', 'Ask about your scheme')}</a><a class="btn line" href="${H.phoneLink}">${icon('phone')}${H.phone}</a></div></div>`;
     const pics = D.gallery.filter((g) => has('images/gallery/' + g.file));
