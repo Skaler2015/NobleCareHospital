@@ -93,7 +93,7 @@ html[data-big] #nav a { padding-inline: 6px; font-size: 1.02rem; }
 .lead { margin-top: 14px; max-width: 36em; font-size: 1.22rem; color: var(--soft); }
 .hero-pic { position: relative; }
 .hero-pic::before { content: ""; position: absolute; inset: -18px -22px 0; clip-path: url(#arch); background: var(--mint-2); }
-.hero-pic .arch { position: relative; }
+.hero-pic .arch { position: relative; aspect-ratio: 3 / 4; }
 .hero-pic figcaption { position: absolute; left: 12px; bottom: 54px; padding: 1px 10px; border-radius: 6px; background: rgba(8, 41, 38, .78); color: #fff; font-size: .9rem; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-pic .arch > * { animation: settle .9s cubic-bezier(.2, .7, .2, 1) both; }
