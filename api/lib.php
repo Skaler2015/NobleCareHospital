@@ -1,0 +1,172 @@
+<?php
+// Noble Care Hospital: shared code for the booking API and the staff panel.
+// All data lives in a folder OUTSIDE the website folder (../nch-data), so it is
+// never reachable by URL and a new deploy never touches it.
+declare(strict_types=1);
+date_default_timezone_set('Asia/Kolkata');
+ini_set('display_errors', '0');
+
+const STATUSES = ['new' => 'नया', 'confirmed' => 'पक्का', 'done' => 'दिखा दिया', 'noshow' => 'नहीं आए', 'cancelled' => 'रद्द'];
+const DAYS = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+const HOSPITAL_PHONE = '01572-271272';
+const HOSPITAL_EMAIL = 'noblesikar@gmail.com';
+
+function data_dir(): string {
+    return rtrim(getenv('NCH_DATA_DIR') ?: dirname(__DIR__, 2) . '/nch-data', '/');
+}
+
+/** Opens the database. Returns null when the panel has never been set up, unless $create. */
+function db(bool $create = false): ?PDO {
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    $file = data_dir() . '/hospital.sqlite';
+    if (!is_file($file)) {
+        if (!$create) return null;
+        if (!is_dir(data_dir()) && !@mkdir(data_dir(), 0700, true)) return null;
+    }
+    $p = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $p->exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON');
+    if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 1) {
+        $p->exec("
+        BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, role TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS doctors(slug TEXT PRIMARY KEY, degree TEXT NOT NULL DEFAULT '', reg TEXT NOT NULL DEFAULT '', exp_hi TEXT NOT NULL DEFAULT '', exp_en TEXT NOT NULL DEFAULT '', slot_min INTEGER NOT NULL DEFAULT 15, per_slot INTEGER NOT NULL DEFAULT 2, photo TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS shifts(slug TEXT NOT NULL, dow INTEGER NOT NULL, s TEXT NOT NULL, e TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS leaves(id INTEGER PRIMARY KEY, slug TEXT NOT NULL, d1 TEXT NOT NULL, d2 TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, type TEXT NOT NULL, title_hi TEXT NOT NULL, title_en TEXT NOT NULL, body_hi TEXT NOT NULL, body_en TEXT NOT NULL, extra TEXT NOT NULL, until TEXT NOT NULL, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, cap_hi TEXT NOT NULL, cap_en TEXT NOT NULL, file TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS appts(id INTEGER PRIMARY KEY, ref TEXT UNIQUE NOT NULL, created TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, dept TEXT NOT NULL, doctor TEXT NOT NULL, date TEXT NOT NULL, slot TEXT NOT NULL, note TEXT NOT NULL, lang TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new');
+        CREATE INDEX IF NOT EXISTS appts_day ON appts(date, doctor, slot);
+        CREATE TABLE IF NOT EXISTS hits(day TEXT NOT NULL, event TEXT NOT NULL, page TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, event, page));
+        CREATE TABLE IF NOT EXISTS throttle(k TEXT NOT NULL, at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS throttle_k ON throttle(k, at);
+        CREATE TABLE IF NOT EXISTS log(at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
+        PRAGMA user_version=1;
+        COMMIT;");
+        @chmod($file, 0600);
+    }
+    return $pdo = $p;
+}
+
+function q(string $sql, array $args = []): PDOStatement { $s = db()->prepare($sql); $s->execute($args); return $s; }
+function setting(string $k, string $default = ''): string { $v = q('SELECT v FROM settings WHERE k=?', [$k])->fetchColumn(); return $v === false ? $default : $v; }
+function set_setting(string $k, string $v): void { q('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', [$k, $v]); }
+function booking_on(): bool { return db() !== null && setting('booking') === '1'; }
+
+/** Doctor, department and scheme names exported by _build/build.mjs */
+function content(): array { static $c = null; return $c ??= json_decode((string)file_get_contents(__DIR__ . '/content.json'), true); }
+function doctor(string $slug): ?array { foreach (content()['doctors'] as $d) if ($d['slug'] === $slug) return $d; return null; }
+function dept_name(string $slug, int $l = 0): string { return content()['depts'][$slug][$l] ?? ''; }
+
+function json_out(array $data, int $code = 200, string $cache = 'no-store'): never {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: ' . $cache);
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+/** Public POST endpoints: same-site requests only. */
+function need_post(): void {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'method'], 405);
+    if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin'], true)) json_out(['error' => 'origin'], 403);
+}
+
+function str(string $k, int $max = 200): string {
+    $v = $_POST[$k] ?? '';
+    $v = is_string($v) && mb_check_encoding($v, 'UTF-8') ? $v : '';
+    $v = preg_replace('/[^\P{C}\n\x{200C}\x{200D}]/u', '', str_replace("\r\n", "\n", $v));
+    return mb_substr(trim($v), 0, $max);
+}
+
+/** 10-digit Indian mobile, or '' */
+function mobile(string $v): string {
+    $v = strtr($v, ['०' => '0', '१' => '1', '२' => '2', '३' => '3', '४' => '4', '५' => '5', '६' => '6', '७' => '7', '८' => '8', '९' => '9']);
+    $v = preg_replace('/\D/', '', $v);
+    if (strlen($v) === 12 && str_starts_with($v, '91')) $v = substr($v, 2);
+    if (strlen($v) === 11 && $v[0] === '0') $v = substr($v, 1);
+    return preg_match('/^[6-9]\d{9}$/', $v) ? $v : '';
+}
+
+function is_date(string $d): bool { $x = DateTime::createFromFormat('!Y-m-d', $d); return $x && $x->format('Y-m-d') === $d; }
+function is_time(string $t): bool { return (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t); }
+
+/** True while under the limit; records this attempt. */
+function allow(string $key, int $limit, int $seconds): bool {
+    $k = hash('sha256', $key); $now = time();
+    q('DELETE FROM throttle WHERE at < ?', [$now - 86400]);
+    if ((int)q('SELECT COUNT(*) FROM throttle WHERE k=? AND at>?', [$k, $now - $seconds])->fetchColumn() >= $limit) return false;
+    q('INSERT INTO throttle(k,at) VALUES(?,?)', [$k, $now]);
+    return true;
+}
+// The address is only ever stored hashed, for a day, to stop repeated abuse.
+function client(): string { return ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . substr($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '', 0, 100); }
+
+/**
+ * Free times for a doctor on a day.
+ * state: unknown (no timetable entered), leave, off (no OPD that day), open
+ */
+function slots(string $slug, string $date, int $ignore = 0): array {
+    if (q('SELECT 1 FROM leaves WHERE slug=? AND ? BETWEEN d1 AND d2', [$slug, $date])->fetchColumn()) return ['state' => 'leave', 'slots' => []];
+    if (!q('SELECT 1 FROM shifts WHERE slug=? LIMIT 1', [$slug])->fetchColumn()) return ['state' => 'unknown', 'slots' => []];
+    $shifts = q('SELECT s,e FROM shifts WHERE slug=? AND dow=? ORDER BY s', [$slug, (int)date('w', strtotime($date))])->fetchAll();
+    if (!$shifts) return ['state' => 'off', 'slots' => []];
+    $d = q('SELECT slot_min, per_slot FROM doctors WHERE slug=?', [$slug])->fetch() ?: ['slot_min' => 15, 'per_slot' => 2];
+    $taken = q("SELECT slot, COUNT(*) FROM appts WHERE doctor=? AND date=? AND status IN ('new','confirmed') AND id<>? GROUP BY slot", [$slug, $date, $ignore])->fetchAll(PDO::FETCH_KEY_PAIR);
+    $from = $date === date('Y-m-d') ? date('H:i', time() + 1800) : '';
+    if ($date === date('Y-m-d') && time() + 1800 >= strtotime('tomorrow')) $from = '24:00';
+    $out = [];
+    foreach ($shifts as $x) {
+        for ($t = strtotime("$date {$x['s']}"), $end = strtotime("$date {$x['e']}"), $step = max(5, (int)$d['slot_min']) * 60; $t + $step <= $end; $t += $step) {
+            $hm = date('H:i', $t);
+            if ($hm >= $from && ($taken[$hm] ?? 0) < (int)$d['per_slot']) $out[$hm] = true;
+        }
+    }
+    return ['state' => 'open', 'slots' => array_keys($out)];
+}
+
+/** Bookings are kept for 180 days after the visit, then removed (see the privacy page). */
+function purge(): void { q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
+
+function new_ref(): string {
+    $abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; $r = 'NC-';
+    for ($i = 0; $i < 6; $i++) $r .= $abc[random_int(0, strlen($abc) - 1)];
+    return $r;
+}
+
+/** Saves a booking inside one write lock, so two people can never take the last place. */
+function book(array $a): array {
+    db()->exec('BEGIN IMMEDIATE');
+    try {
+        if ($a['doctor'] !== '' && $a['date'] !== '') {
+            $s = slots($a['doctor'], $a['date']);
+            if ($s['state'] === 'leave' || $s['state'] === 'off') { db()->exec('ROLLBACK'); return ['error' => $s['state']]; }
+            if ($s['state'] === 'open' && !in_array($a['slot'], $s['slots'], true)) { db()->exec('ROLLBACK'); return ['error' => 'slot']; }
+            if ($s['state'] === 'unknown') $a['slot'] = '';
+        } else $a['slot'] = '';
+        do { $ref = new_ref(); } while (q('SELECT 1 FROM appts WHERE ref=?', [$ref])->fetchColumn());
+        q('INSERT INTO appts(ref,created,name,phone,dept,doctor,date,slot,note,lang,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+            [$ref, date('Y-m-d H:i:s'), $a['name'], $a['phone'], $a['dept'], $a['doctor'], $a['date'], $a['slot'], $a['note'], $a['lang'], $a['status'] ?? 'new']);
+        db()->exec('COMMIT');
+        return ['ref' => $ref, 'slot' => $a['slot']];
+    } catch (Throwable $e) { try { db()->exec('ROLLBACK'); } catch (Throwable) {} throw $e; }
+}
+
+/** Tells reception that something is waiting. No name, number or illness goes by e-mail. */
+function notify(string $ref, array $a): void {
+    $to = setting('notify_email', HOSPITAL_EMAIL);
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+    $d = doctor($a['doctor']);
+    $body = "वेबसाइट से नया अपॉइंटमेंट आया है।\n\nबुकिंग नंबर: $ref\nविभाग: " . (dept_name($a['dept']) ?: 'सलाह चाहिए') . "\nडॉक्टर: " . ($d ? $d['name'][0] : 'कोई भी')
+        . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\nमरीज़ की जानकारी देखने और पक्का करने के लिए:\nhttps://noblecarehospital.com/admin/\n";
+    @mail($to, '=?UTF-8?B?' . base64_encode("नया अपॉइंटमेंट $ref") . '?=', chunk_split(base64_encode($body)),
+        "From: Noble Care Hospital <no-reply@noblecarehospital.com>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64");
+}
+
+set_exception_handler(function (Throwable $e) {
+    error_log('nch: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+    if (!headers_sent()) http_response_code(500);
+    echo str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/admin/') ? 'कुछ गड़बड़ हुई। थोड़ी देर बाद फिर कोशिश करें।' : '{"error":"server"}';
+});

@@ -1,0 +1,369 @@
+<?php
+// Noble Care Hospital: staff panel
+declare(strict_types=1);
+require __DIR__ . '/../api/lib.php';
+header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header('X-Robots-Tag: noindex, nofollow');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('Cache-Control: no-store, private');
+
+function e(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+function go(string $to, string $msg = '', bool $bad = false): never { if ($msg !== '') $_SESSION['flash'] = [$msg, $bad]; header('Location: ./?' . $to, true, 303); exit; }
+function csrf(): string { return '<input type="hidden" name="t" value="' . e($_SESSION['t']) . '">'; }
+function act(string $do): string { return csrf() . '<input type="hidden" name="do" value="' . e($do) . '">'; }
+function dmy(string $d): string { return $d === '' ? '' : date('d-m-Y', strtotime($d)); }
+function field(string $name, string $label, string $value = '', string $hint = '', string $type = 'text', string $attr = ''): string {
+    return '<div class="f"><label for="' . $name . '">' . e($label) . '</label><input id="' . $name . '" name="' . $name . '" type="' . $type . '" value="' . e($value) . '" ' . $attr . '>' . ($hint ? '<small>' . e($hint) . '</small>' : '') . '</div>';
+}
+function area(string $name, string $label, string $value = '', string $hint = ''): string {
+    return '<div class="f"><label for="' . $name . '">' . e($label) . '</label><textarea id="' . $name . '" name="' . $name . '" rows="4">' . e($value) . '</textarea>' . ($hint ? '<small>' . e($hint) . '</small>' : '') . '</div>';
+}
+function options(array $o, string $sel): string { $h = ''; foreach ($o as $k => $v) $h .= '<option value="' . e($k) . '"' . ((string)$k === $sel ? ' selected' : '') . '>' . e($v) . '</option>'; return $h; }
+function doctor_options(string $sel, string $first): string { $o = ['' => $first]; foreach (content()['doctors'] as $d) $o[$d['slug']] = $d['name'][0]; return options($o, $sel); }
+function audit(string $what): void { global $me; q('INSERT INTO log(at,who,what) VALUES(?,?,?)', [date('Y-m-d H:i:s'), $me['name'] ?? '', $what]); }
+
+function page(string $title, string $body, string $cur = ''): never {
+    global $me;
+    $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);
+    $css = fn(string $f) => $f . '?v=' . substr(md5_file(__DIR__ . '/' . $f), 0, 8);
+    echo '<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . ' | Noble Care पैनल</title><link rel="icon" href="../images/favicon.svg"><link rel="stylesheet" href="' . $css('../css/style.css') . '"><link rel="stylesheet" href="' . $css('admin.css') . '"></head><body class="panel">';
+    if ($me) {
+        $nav = ['appts' => 'अपॉइंटमेंट', 'leaves' => 'डॉक्टर की छुट्टी'];
+        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
+        echo '<header class="ptop"><b>Noble Care पैनल</b><nav aria-label="पैनल">';
+        foreach ($nav as $k => $n) echo '<a href="./?p=' . $k . '"' . ($k === $cur ? ' aria-current="page"' : '') . '>' . $n . '</a>';
+        echo '</nav><div class="pme"><a href="./?p=me"' . ($cur === 'me' ? ' aria-current="page"' : '') . '>' . e($me['name']) . '</a><form method="post">' . act('logout') . '<button class="link">बाहर निकलें</button></form></div></header>';
+    }
+    echo '<main class="pmain">' . ($flash ? '<p class="note' . ($flash[1] ? ' em' : '') . '" role="status">' . e($flash[0]) . '</p>' : '') . '<h1>' . e($title) . '</h1>' . $body . '</main><script src="' . $css('admin.js') . '" defer></script></body></html>';
+    exit;
+}
+
+$me = null;
+session_name('nch');
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => PHP_SAPI !== 'cli-server', 'path' => dirname($_SERVER['SCRIPT_NAME']) . '/']);
+ini_set('session.use_strict_mode', '1');
+ini_set('session.gc_maxlifetime', '43200');
+session_start();
+$_SESSION['t'] ??= bin2hex(random_bytes(20));
+
+$missing = array_filter(['pdo_sqlite', 'mbstring'], fn($x) => !extension_loaded($x));
+if ($missing) page('पैनल चालू नहीं हो सका', '<p>Hostinger के PHP Configuration में ये extension चालू करें: ' . e(implode(', ', $missing)) . '</p>');
+if (!db(true)) page('पैनल चालू नहीं हो सका', '<p>वेबसाइट के फ़ोल्डर के बाहर <b>nch-data</b> फ़ोल्डर नहीं बन पाया। Hostinger के File Manager में <b>public_html के बराबर में</b> (उसके अंदर नहीं) nch-data नाम का फ़ोल्डर बनाएँ और यह पेज दोबारा खोलें।</p>');
+
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+$do = $post ? str('do', 20) : '';
+if ($post && !$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) go('p=photos', 'फ़ोटो बहुत बड़ी है। छोटी फ़ोटो चुनें।', true);
+if ($post && !hash_equals($_SESSION['t'], str('t', 60))) go('', 'पेज पुराना हो गया था। दोबारा कोशिश करें।', true);
+
+// ---- first set-up, or a forgotten password: proof is a code file only the hosting owner can read ----
+$codeFile = data_dir() . '/setup-code.txt';
+$users = (int)q('SELECT COUNT(*) FROM users')->fetchColumn();
+if (!$users && !is_file($codeFile)) { file_put_contents($codeFile, bin2hex(random_bytes(6)) . "\n", LOCK_EX); @chmod($codeFile, 0600); }
+$code = is_file($codeFile) ? trim((string)file_get_contents($codeFile)) : '';
+if (strlen($code) >= 8) {
+    if ($do === 'setup') {
+        $name = str('name', 40); $pw = (string)($_POST['pw'] ?? '');
+        if (!allow('setup|' . client(), 10, 3600) || !allow('setup-all', 40, 3600)) go('', 'बहुत बार कोशिश हो चुकी है। एक घंटे बाद करें।', true);
+        if (!hash_equals($code, str('code', 60))) go('', 'कोड सही नहीं है। फ़ाइल setup-code.txt से देखकर लिखें।', true);
+        if (mb_strlen($name) < 2 || strlen($pw) < 10) go('', 'नाम लिखें और पासवर्ड कम से कम 10 अक्षर का रखें।', true);
+        q("INSERT INTO users(name,hash,role) VALUES(?,?,'owner') ON CONFLICT(name) DO UPDATE SET hash=excluded.hash, role='owner'", [$name, password_hash($pw, PASSWORD_DEFAULT)]);
+        unlink($codeFile);
+        go('', 'पासवर्ड बन गया। अब इसी से लॉगिन करें।');
+    }
+    page($users ? 'नया पासवर्ड बनाएँ' : 'पैनल पहली बार चालू करें', '<ol class="steps"><li>Hostinger में File Manager खोलें।</li><li>public_html के बराबर वाले फ़ोल्डर <b>nch-data</b> में <b>setup-code.txt</b> खोलें।</li><li>उसमें लिखा कोड यहाँ भरें और अपना पासवर्ड बनाएँ।</li></ol><form method="post" class="box">' . act('setup') . field('code', 'कोड', '', '', 'text', 'required autocomplete="off"') . field('name', 'आपका नाम (लॉगिन के लिए)', '', '', 'text', 'required autocomplete="username"') . field('pw', 'नया पासवर्ड', '', 'कम से कम 10 अक्षर', 'password', 'required minlength="10" autocomplete="new-password"') . '<button class="btn main">चालू करें</button></form>');
+}
+
+// ---- login ----
+if ($do === 'login') {
+    $name = str('name', 40);
+    if (!allow('login|' . client(), 12, 900) || !allow('login-user|' . $name, 30, 900)) go('', 'बहुत बार गलत कोशिश हुई। 15 मिनट बाद करें।', true);
+    $u = q('SELECT * FROM users WHERE name=?', [$name])->fetch();
+    if (!password_verify((string)($_POST['pw'] ?? ''), $u['hash'] ?? '$2y$12$usesomesillystringforePHeE7Qm2uTnR4r9tQm0n8K1xVbYcZ3a') || !$u) go('', 'नाम या पासवर्ड सही नहीं है।', true);
+    session_regenerate_id(true);
+    $_SESSION = ['t' => bin2hex(random_bytes(20)), 'uid' => $u['id'], 'h' => hash('sha256', $u['hash']), 'at' => time()];
+    purge();
+    go('p=appts');
+}
+if (isset($_SESSION['uid'])) {
+    $u = q('SELECT * FROM users WHERE id=?', [$_SESSION['uid']])->fetch();
+    if ($u && hash_equals($_SESSION['h'], hash('sha256', $u['hash'])) && time() - $_SESSION['at'] < 36000) $me = $u;
+}
+if (!$me) page('स्टाफ़ लॉगिन', '<form method="post" class="box">' . act('login') . field('name', 'नाम', '', '', 'text', 'required autocomplete="username"') . field('pw', 'पासवर्ड', '', '', 'password', 'required autocomplete="current-password"') . '<button class="btn main">लॉगिन करें</button><small>पासवर्ड भूल गए? मालिक Hostinger के File Manager से nch-data फ़ोल्डर में setup-code.txt फ़ाइल बनाए, उसमें कम से कम 8 अक्षर का कोई कोड लिखे और यह पेज दोबारा खोले।</small></form>');
+
+$owner = $me['role'] === 'owner';
+$slug = str('slug', 60) ?: (is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '');
+
+/** Re-encodes an uploaded photo: fixes rotation, shrinks it and drops location data. Returns the stored name. */
+function take_photo(string $key, string $back): string {
+    $f = $_FILES[$key] ?? null;
+    if (!$f || !is_string($f['tmp_name'] ?? null) || $f['error'] === UPLOAD_ERR_NO_FILE) go($back, 'पहले फ़ोटो चुनें।', true);
+    if ($f['error'] !== UPLOAD_ERR_OK) go($back, 'फ़ोटो अपलोड नहीं हुई। शायद फ़ाइल बहुत बड़ी है।', true);
+    if (!extension_loaded('gd')) go($back, 'Hostinger के PHP Configuration में gd extension चालू करें।', true);
+    $i = @getimagesize($f['tmp_name']);
+    $open = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'][$i[2] ?? 0] ?? null;
+    if (!$i || !$open || !function_exists($open)) go($back, 'सिर्फ़ JPG, PNG या WebP फ़ोटो चलेगी। iPhone की HEIC फ़ोटो को पहले JPG में बदलें।', true);
+    if ($i[0] * $i[1] > 50_000_000) go($back, 'फ़ोटो 50 मेगापिक्सेल से छोटी रखें।', true);
+    ini_set('memory_limit', '512M');
+    $im = @$open($f['tmp_name']);
+    if (!$im) go($back, 'यह फ़ोटो खुल नहीं रही। दूसरी चुनें।', true);
+    $turn = $i[2] === IMAGETYPE_JPEG && function_exists('exif_read_data') ? ([3 => 180, 6 => 270, 8 => 90][@exif_read_data($f['tmp_name'])['Orientation'] ?? 1] ?? 0) : 0;
+    $r = min(1, 1600 / max($i[0], $i[1]));
+    $w = max(1, (int)round($i[0] * $r)); $h = max(1, (int)round($i[1] * $r));
+    $o = imagecreatetruecolor($w, $h);
+    imagefill($o, 0, 0, imagecolorallocate($o, 255, 255, 255));
+    imagecopyresampled($o, $im, 0, 0, 0, 0, $w, $h, $i[0], $i[1]);
+    if ($turn) $o = imagerotate($o, $turn, 0);
+    $dir = data_dir() . '/photos';
+    if (!is_dir($dir)) mkdir($dir, 0700, true);
+    $name = bin2hex(random_bytes(10)) . '.jpg';
+    if (!imagejpeg($o, "$dir/$name", 82)) go($back, 'फ़ोटो सेव नहीं हुई।', true);
+    return $name;
+}
+function drop_photo(string $f): void { if (preg_match('/^[a-f0-9]{20}\.jpg$/', $f)) @unlink(data_dir() . '/photos/' . $f); }
+function web_url(string $k): string { $v = str($k, 500); return $v === '' || (filter_var($v, FILTER_VALIDATE_URL) && str_starts_with($v, 'https://')) ? $v : go('p=settings', 'लिंक https:// से शुरू होना चाहिए।', true); }
+
+const ITEM_TYPES = ['notice' => 'सूचना', 'camp' => 'हेल्थ कैंप', 'job' => 'नौकरी', 'package' => 'हेल्थ पैकेज', 'review' => 'Google रिव्यू'];
+
+// ---- actions ----
+if ($do !== '') {
+    $id = (int)str('id', 12);
+    if ($do === 'logout') { $_SESSION = []; session_destroy(); header('Location: ./', true, 303); exit; }
+    if ($do === 'password') {
+        if (!password_verify((string)($_POST['old'] ?? ''), $me['hash'])) go('p=me', 'पुराना पासवर्ड सही नहीं है।', true);
+        if (strlen((string)($_POST['pw'] ?? '')) < 10) go('p=me', 'नया पासवर्ड कम से कम 10 अक्षर का रखें।', true);
+        $h = password_hash($_POST['pw'], PASSWORD_DEFAULT);
+        q('UPDATE users SET hash=? WHERE id=?', [$h, $me['id']]); $_SESSION['h'] = hash('sha256', $h);
+        audit('अपना पासवर्ड बदला'); go('p=me', 'पासवर्ड बदल गया।');
+    }
+    if ($do === 'status') {
+        $s = str('status', 12); $a = q('SELECT * FROM appts WHERE id=?', [$id])->fetch();
+        $back = 'p=appts&' . http_build_query(['v' => str('v', 10), 'd' => str('d', 10), 'doc' => str('doc', 60), 'q' => str('q', 60)]);
+        if (!$a || !isset(STATUSES[$s])) go($back);
+        q('UPDATE appts SET status=? WHERE id=?', [$s, $id]);
+        audit($a['ref'] . ': ' . STATUSES[$s]); go($back, $a['name'] . ': ' . STATUSES[$s] . ($s === 'confirmed' ? '। अब WhatsApp बटन से मरीज़ को बता दें।' : ''));
+    }
+    if ($do === 'move') {
+        $a = q('SELECT * FROM appts WHERE id=?', [$id])->fetch(); $d = str('date', 10); $t = str('slot', 5); $doc = str('doctor', 60);
+        if (!$a || !is_date($d) || ($t !== '' && !is_time($t)) || ($doc !== '' && !doctor($doc))) go('p=edit&id=' . $id, 'तारीख़ और समय ठीक से भरें।', true);
+        q('UPDATE appts SET date=?, slot=?, doctor=?, dept=? WHERE id=?', [$d, $t, $doc, $doc ? doctor($doc)['dept'] : $a['dept'], $id]);
+        audit($a['ref'] . ' बदला: ' . dmy($d) . ' ' . $t); go('p=edit&id=' . $id, 'बदल दिया गया।');
+    }
+    if ($do === 'add') {
+        $a = ['name' => str('name', 80), 'phone' => mobile(str('phone', 30)), 'doctor' => str('doctor', 60), 'date' => str('date', 10), 'slot' => str('slot', 5), 'note' => str('note', 400), 'lang' => 'hi', 'status' => 'confirmed'];
+        $d = doctor($a['doctor']);
+        if (mb_strlen($a['name']) < 2 || $a['phone'] === '' || !$d || !is_date($a['date'])) go('p=new', 'नाम, 10 अंकों का मोबाइल, डॉक्टर और तारीख़ ज़रूरी है।', true);
+        $r = book($a + ['dept' => $d['dept']]);
+        if (isset($r['error'])) go('p=new', $r['error'] === 'slot' ? 'यह समय ख़ाली नहीं है। ख़ाली समय: ' . (implode(', ', slots($a['doctor'], $a['date'])['slots']) ?: 'कोई नहीं') : 'उस दिन इस डॉक्टर की OPD नहीं है।', true);
+        audit($r['ref'] . ' फ़ोन/काउंटर से जोड़ा'); go('p=appts&v=day&d=' . $a['date'], 'जुड़ गया। बुकिंग नंबर ' . $r['ref']);
+    }
+    if ($do === 'leave') {
+        $a = str('d1', 10); $b = str('d2', 10) ?: $a;
+        if (!doctor($slug) || !is_date($a) || !is_date($b) || $b < $a) go('p=leaves', 'डॉक्टर और सही तारीख़ें चुनें।', true);
+        q('INSERT INTO leaves(slug,d1,d2) VALUES(?,?,?)', [$slug, $a, $b]);
+        $n = (int)q("SELECT COUNT(*) FROM appts WHERE doctor=? AND date BETWEEN ? AND ? AND status IN ('new','confirmed')", [$slug, $a, $b])->fetchColumn();
+        audit('छुट्टी: ' . $slug . ' ' . dmy($a) . ' से ' . dmy($b)); go('p=leaves', 'छुट्टी जुड़ गई।' . ($n ? " ध्यान दें: इन दिनों में $n अपॉइंटमेंट पहले से हैं, उन मरीज़ों को बता दें।" : ''));
+    }
+    if ($do === 'unleave') { q('DELETE FROM leaves WHERE id=?', [$id]); audit('छुट्टी हटाई'); go('p=leaves', 'छुट्टी हट गई।'); }
+
+    if (!$owner) go('p=appts', 'यह काम सिर्फ़ मालिक वाले लॉगिन से होगा।', true);
+
+    if ($do === 'delappt') { $r = q('SELECT ref FROM appts WHERE id=?', [$id])->fetchColumn(); q('DELETE FROM appts WHERE id=?', [$id]); audit("$r हमेशा के लिए हटाया"); go('p=appts', 'हटा दिया गया।'); }
+    if ($do === 'doctor') {
+        if (!doctor($slug)) go('p=doctors');
+        $rows = [];
+        for ($d = 0; $d < 7; $d++) for ($n = 0; $n < 2; $n++) {
+            $s = str("s{$d}_$n", 5); $e = str("e{$d}_$n", 5);
+            if ($s === '' && $e === '') continue;
+            if (!is_time($s) || !is_time($e) || $e <= $s) go('p=doctor&slug=' . $slug, DAYS[$d] . ': शुरू और ख़त्म का समय ठीक से भरें।', true);
+            $rows[] = [$slug, $d, $s, $e];
+        }
+        db()->beginTransaction();
+        q('INSERT INTO doctors(slug,degree,reg,exp_hi,exp_en,slot_min,per_slot) VALUES(?,?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET degree=excluded.degree, reg=excluded.reg, exp_hi=excluded.exp_hi, exp_en=excluded.exp_en, slot_min=excluded.slot_min, per_slot=excluded.per_slot',
+            [$slug, str('degree', 150), str('reg', 60), str('exp_hi', 60), str('exp_en', 60), max(5, min(120, (int)str('slot_min', 3))), max(1, min(50, (int)str('per_slot', 2)))]);
+        q('DELETE FROM shifts WHERE slug=?', [$slug]);
+        foreach ($rows as $r) q('INSERT INTO shifts(slug,dow,s,e) VALUES(?,?,?,?)', $r);
+        db()->commit();
+        audit('डॉक्टर बदला: ' . $slug); go('p=doctor&slug=' . $slug, 'सेव हो गया। वेबसाइट पर एक-दो मिनट में दिखेगा।');
+    }
+    if ($do === 'docphoto') {
+        if (!doctor($slug)) go('p=doctors');
+        $old = (string)q('SELECT photo FROM doctors WHERE slug=?', [$slug])->fetchColumn();
+        $new = str('remove') === '1' ? '' : take_photo('photo', 'p=doctor&slug=' . $slug);
+        q('INSERT INTO doctors(slug,photo) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET photo=excluded.photo', [$slug, $new]);
+        drop_photo($old); audit('डॉक्टर की फ़ोटो: ' . $slug); go('p=doctor&slug=' . $slug, 'फ़ोटो सेव हो गई।');
+    }
+    if ($do === 'item') {
+        $type = str('type', 10); $until = str('until', 10); $extra = str('extra', 60);
+        if (!isset(ITEM_TYPES[$type]) || str('title_hi', 150) === '') go('p=items', 'प्रकार चुनें और शीर्षक लिखें।', true);
+        if ($until !== '' && !is_date($until)) go('p=items', 'तारीख़ ठीक से भरें।', true);
+        if ($type === 'review' && !in_array($extra, ['1', '2', '3', '4', '5'], true)) go('p=items', 'रिव्यू में 1 से 5 तक रेटिंग लिखें।', true);
+        q('INSERT INTO items(type,title_hi,title_en,body_hi,body_en,extra,until,created) VALUES(?,?,?,?,?,?,?,?)', [$type, str('title_hi', 150), str('title_en', 150), str('body_hi', 3000), str('body_en', 3000), $extra, $until, date('Y-m-d')]);
+        audit(ITEM_TYPES[$type] . ' जोड़ा: ' . str('title_hi', 60)); go('p=items', 'जुड़ गया।');
+    }
+    if ($do === 'delitem') { q('DELETE FROM items WHERE id=?', [$id]); audit('सूचना/पैकेज/रिव्यू हटाया'); go('p=items', 'हटा दिया गया।'); }
+    if ($do === 'photo') {
+        $hero = str('kind') === 'hero';
+        if (!$hero && str('cap_hi', 80) === '') go('p=photos', 'गैलरी की फ़ोटो का नाम लिखें, जैसे रिसेप्शन।', true);
+        $new = take_photo('photo', 'p=photos');
+        if ($hero) foreach (q("SELECT file FROM photos WHERE kind='hero'")->fetchAll(PDO::FETCH_COLUMN) as $f) drop_photo($f);
+        if ($hero) q("DELETE FROM photos WHERE kind='hero'");
+        q('INSERT INTO photos(kind,cap_hi,cap_en,file) VALUES(?,?,?,?)', [$hero ? 'hero' : 'gallery', str('cap_hi', 80), str('cap_en', 80), $new]);
+        audit('फ़ोटो जोड़ी'); go('p=photos', 'फ़ोटो जुड़ गई।');
+    }
+    if ($do === 'delphoto') { drop_photo((string)q('SELECT file FROM photos WHERE id=?', [$id])->fetchColumn()); q('DELETE FROM photos WHERE id=?', [$id]); audit('फ़ोटो हटाई'); go('p=photos', 'फ़ोटो हट गई।'); }
+    if ($do === 'settings') {
+        $mail = str('notify_email', 120);
+        if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) go('p=settings', 'ईमेल ठीक से लिखें।', true);
+        $rating = str('rating', 3);
+        if ($rating !== '' && (!preg_match('/^[1-5](\.\d)?$/', $rating) || (float)$rating > 5)) go('p=settings', 'Google रेटिंग 1 से 5 के बीच लिखें, जैसे 4.6', true);
+        $urls = ['review_url' => web_url('review_url'), 'pay_url' => web_url('pay_url')];
+        db()->beginTransaction();
+        foreach (['opd_hi' => 150, 'opd_en' => 150, 'established' => 4, 'beds' => 6, 'surgeries' => 12, 'rating_count' => 8, 'message_hi' => 3000, 'message_en' => 3000, 'message_by_hi' => 100, 'message_by_en' => 100] as $k => $n) set_setting($k, str($k, $n));
+        foreach ($urls + ['rating' => $rating, 'notify_email' => $mail ?: HOSPITAL_EMAIL, 'booking' => str('booking') === '1' ? '1' : '0', 'video' => str('video') === '1' ? '1' : '0'] as $k => $v) set_setting($k, $v);
+        $sel = is_array($_POST['schemes'] ?? null) ? $_POST['schemes'] : [];
+        set_setting('schemes', implode(',', array_filter(array_column(content()['schemes'], 'slug'), fn($s) => in_array($s, $sel, true))));
+        db()->commit();
+        audit('अस्पताल की जानकारी बदली'); go('p=settings', 'सेव हो गया। वेबसाइट पर एक-दो मिनट में दिखेगा।');
+    }
+    if ($do === 'user') {
+        $n = str('name', 40); $pw = (string)($_POST['pw'] ?? '');
+        if (mb_strlen($n) < 2 || strlen($pw) < 10) go('p=users', 'नाम लिखें और पासवर्ड कम से कम 10 अक्षर का रखें।', true);
+        if (q('SELECT 1 FROM users WHERE name=?', [$n])->fetchColumn()) go('p=users', 'यह नाम पहले से है।', true);
+        q('INSERT INTO users(name,hash,role) VALUES(?,?,?)', [$n, password_hash($pw, PASSWORD_DEFAULT), str('role') === 'owner' ? 'owner' : 'staff']);
+        audit("स्टाफ़ जोड़ा: $n"); go('p=users', 'स्टाफ़ जुड़ गया।');
+    }
+    if ($do === 'deluser') { if ($id === (int)$me['id']) go('p=users', 'अपना लॉगिन नहीं हटा सकते।', true); q('DELETE FROM users WHERE id=?', [$id]); audit('स्टाफ़ हटाया'); go('p=users', 'स्टाफ़ हट गया।'); }
+    go('');
+}
+
+// ---- pages ----
+$p = is_string($_GET['p'] ?? null) ? $_GET['p'] : 'appts';
+if (!$owner && !in_array($p, ['appts', 'edit', 'new', 'leaves', 'me'], true)) go('p=appts', 'यह पेज सिर्फ़ मालिक वाले लॉगिन से खुलेगा।', true);
+$get = fn(string $k) => is_string($_GET[$k] ?? null) ? mb_substr($_GET[$k], 0, 60) : '';
+
+/** Rows and filters for the appointment list and its CSV. */
+function appt_rows(string $v, string $d, string $doc, string $s): array {
+    $w = []; $a = [];
+    if ($s !== '') { $w[] = '(name LIKE ? OR phone LIKE ? OR ref LIKE ?)'; $x = '%' . addcslashes($s, '%_') . '%'; array_push($a, $x, $x, $x); }
+    elseif ($v === 'new') $w[] = "status='new'";
+    elseif ($v === 'day') { $w[] = 'date=?'; $a[] = $d; }
+    elseif ($v === 'next') { $w[] = "date>? AND status IN ('new','confirmed')"; $a[] = date('Y-m-d'); }
+    if ($doc !== '') { $w[] = 'doctor=?'; $a[] = $doc; }
+    return q('SELECT * FROM appts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . ($v === 'new' && $s === '' ? 'id DESC' : "date, slot='', slot, id") . ' LIMIT 1000', $a)->fetchAll();
+}
+function wa_text(array $a): string {
+    $d = doctor($a['doctor']); $en = $a['lang'] === 'en'; $l = (int)$en;
+    if ($a['status'] === 'cancelled') return $en ? "Hello {$a['name']}, your appointment {$a['ref']} at Noble Care Hospital, Sikar has been cancelled. For a new time call " . HOSPITAL_PHONE . '.' : "नमस्ते {$a['name']} जी, Noble Care Hospital, सीकर में आपका अपॉइंटमेंट {$a['ref']} रद्द हो गया है। नए समय के लिए " . HOSPITAL_PHONE . ' पर कॉल करें।';
+    $lines = $en ? ["Hello {$a['name']},", $a['status'] === 'new' ? 'We have your appointment request at Noble Care Hospital, Sikar.' : 'Your appointment at Noble Care Hospital, Sikar is confirmed.'] : ["नमस्ते {$a['name']} जी,", $a['status'] === 'new' ? 'Noble Care Hospital, सीकर में आपका अपॉइंटमेंट का अनुरोध मिला है।' : 'Noble Care Hospital, सीकर में आपका अपॉइंटमेंट पक्का है।'];
+    if ($d) $lines[] = ($en ? 'Doctor: ' : 'डॉक्टर: ') . $d['name'][$l];
+    if ($a['date']) $lines[] = ($en ? 'Date: ' : 'तारीख़: ') . dmy($a['date']);
+    if ($a['slot']) $lines[] = ($en ? 'Time: ' : 'समय: ') . date('g:i A', strtotime($a['slot']));
+    $lines[] = ($en ? 'Booking number: ' : 'बुकिंग नंबर: ') . $a['ref'];
+    $lines[] = $en ? 'Bus Depot Tiraha, Sikar. Phone ' . HOSPITAL_PHONE : 'बस डिपो तिराहा, सीकर। फ़ोन ' . HOSPITAL_PHONE;
+    return implode("\n", $lines);
+}
+
+if ($p === 'appts' || $p === 'csv') {
+    $v = in_array($get('v'), ['new', 'day', 'next', 'all'], true) ? $get('v') : 'new';
+    $d = is_date($get('d')) ? $get('d') : date('Y-m-d'); $doc = doctor($get('doc')) ? $get('doc') : ''; $s = trim($get('q'));
+    if (($digits = mobile($s)) !== '') $s = $digits;
+    $rows = appt_rows($v, $d, $doc, $s);
+    if ($p === 'csv') {
+        audit('सूची डाउनलोड की (' . count($rows) . ')');
+        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="appointments-' . date('Y-m-d') . '.csv"');
+        $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+        $safe = fn($x) => preg_match('/^[=+\-@\t\r]/', (string)$x) ? "'" . $x : $x; // stops Excel running a cell as a formula
+        fputcsv($o, ['बुकिंग नंबर', 'नाम', 'मोबाइल', 'विभाग', 'डॉक्टर', 'तारीख़', 'समय', 'स्थिति', 'तकलीफ़', 'कब भेजा'], ',', '"', '');
+        foreach ($rows as $a) fputcsv($o, array_map($safe, [$a['ref'], $a['name'], $a['phone'], dept_name($a['dept']), doctor($a['doctor'])['name'][0] ?? '', dmy($a['date']), $a['slot'], STATUSES[$a['status']], $a['note'], $a['created']]), ',', '"', '');
+        exit;
+    }
+    $n = (int)q("SELECT COUNT(*) FROM appts WHERE status='new'")->fetchColumn();
+    $h = '<div class="tabs">';
+    foreach (['new' => "नए ($n)", 'day' => $d === date('Y-m-d') ? 'आज' : dmy($d), 'next' => 'आगे के', 'all' => 'सभी'] as $k => $name) $h .= '<a href="./?p=appts&amp;v=' . $k . '"' . ($k === $v && $s === '' ? ' aria-current="page"' : '') . '>' . $name . '</a>';
+    $h .= '<a class="btn main sm" href="./?p=new">फ़ोन वाला अपॉइंटमेंट जोड़ें</a></div>';
+    if (!booking_on() && $owner) $h .= '<p class="note em"><span>वेबसाइट से बुकिंग अभी बंद है, मरीज़ का फ़ॉर्म WhatsApp पर जाता है। <a href="./?p=settings">अस्पताल की जानकारी</a> में जाकर चालू करें।</span></p>';
+    $h .= '<form class="filter"><input type="hidden" name="p" value="appts"><input type="hidden" name="v" value="day"><label>तारीख़ <input type="date" name="d" value="' . e($d) . '"></label><label>डॉक्टर <select name="doc">' . doctor_options($doc, 'सभी') . '</select></label><label>खोजें <input name="q" value="' . e($s) . '" placeholder="नाम, मोबाइल या नंबर"></label><button class="btn line sm">देखें</button></form>';
+    if (!$rows) $h .= '<p class="empty">यहाँ कोई अपॉइंटमेंट नहीं है।</p>';
+    foreach ($rows as $a) {
+        $keep = '<input type="hidden" name="id" value="' . $a['id'] . '">'; foreach (['v' => $v, 'd' => $d, 'doc' => $doc, 'q' => $s] as $k => $x) $keep .= '<input type="hidden" name="' . $k . '" value="' . e($x) . '">';
+        $btn = fn(string $st, string $label, string $c = 'line') => '<form method="post">' . act('status') . $keep . '<input type="hidden" name="status" value="' . $st . '"><button class="btn sm ' . $c . '">' . $label . '</button></form>';
+        $h .= '<article class="appt s-' . $a['status'] . '"><div><h2>' . e($a['name']) . ' <span class="tag">' . STATUSES[$a['status']] . '</span></h2><p><b>' . ($a['date'] ? dmy($a['date']) : 'तारीख़ तय नहीं') . ($a['slot'] ? ', ' . date('g:i A', strtotime($a['slot'])) : '') . '</b> · ' . e(doctor($a['doctor'])['name'][0] ?? 'कोई भी डॉक्टर') . ($a['dept'] ? ' · ' . e(dept_name($a['dept'])) : '') . '</p>' . ($a['note'] ? '<p>' . nl2br(e($a['note'])) . '</p>' : '') . '<p class="dim"><a href="tel:+91' . e($a['phone']) . '">' . e($a['phone']) . '</a> · ' . e($a['ref']) . ' · भेजा ' . date('d-m, g:i A', strtotime($a['created'])) . '</p></div><div class="acts">'
+            . ($a['status'] === 'new' ? $btn('confirmed', 'पक्का करें', 'main') : '') . ($a['status'] === 'confirmed' ? $btn('done', 'दिखा दिया', 'main') . $btn('noshow', 'नहीं आए') : '')
+            . '<a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/91' . e($a['phone']) . '?text=' . rawurlencode(wa_text($a)) . '">WhatsApp</a>'
+            . (in_array($a['status'], ['new', 'confirmed'], true) ? $btn('cancelled', 'रद्द करें') : '') . '<a class="btn line sm" href="./?p=edit&amp;id=' . $a['id'] . '">बदलें</a></div></article>';
+    }
+    if ($rows) $h .= '<p><a href="./?' . e(http_build_query(['p' => 'csv', 'v' => $v, 'd' => $d, 'doc' => $doc, 'q' => $s])) . '">यह सूची Excel के लिए डाउनलोड करें</a></p>';
+    page('अपॉइंटमेंट', '<div' . ($v === 'new' && $s === '' ? ' data-refresh' : '') . '>' . $h . '</div>', 'appts');
+}
+if ($p === 'new') page('फ़ोन वाला अपॉइंटमेंट', '<form method="post" class="box">' . act('add') . field('name', 'मरीज़ का नाम', '', '', 'text', 'required') . field('phone', 'मोबाइल नंबर', '', '', 'tel', 'required') . '<div class="f"><label for="doctor">डॉक्टर</label><select id="doctor" name="doctor" required>' . doctor_options('', 'चुनें') . '</select></div>' . field('date', 'तारीख़', date('Y-m-d'), '', 'date', 'required') . field('slot', 'समय', '', 'टाइम-टेबल के हिसाब से, जैसे 10:15। टाइम-टेबल न भरा हो तो ख़ाली छोड़ें।', 'time') . area('note', 'तकलीफ़') . '<button class="btn main">जोड़ें</button></form>', 'appts');
+if ($p === 'edit') {
+    $a = q('SELECT * FROM appts WHERE id=?', [(int)$get('id')])->fetch() ?: go('p=appts');
+    page($a['name'], '<p>' . e($a['ref']) . ' · ' . e($a['phone']) . ' · ' . STATUSES[$a['status']] . '</p><form method="post" class="box">' . act('move') . '<input type="hidden" name="id" value="' . $a['id'] . '"><div class="f"><label for="doctor">डॉक्टर</label><select id="doctor" name="doctor">' . doctor_options($a['doctor'], 'कोई भी') . '</select></div>' . field('date', 'तारीख़', $a['date'], '', 'date', 'required') . field('slot', 'समय', $a['slot'], 'यहाँ भरा हुआ समय भी दे सकते हैं।', 'time') . '<button class="btn main">बदलें</button></form>'
+        . '<form method="post" class="box">' . act('status') . '<input type="hidden" name="id" value="' . $a['id'] . '"><div class="f"><label for="status">स्थिति</label><select id="status" name="status">' . options(STATUSES, $a['status']) . '</select></div><button class="btn line">स्थिति बदलें</button></form>'
+        . ($owner ? '<form method="post" data-confirm="' . e($a['name']) . ' का अपॉइंटमेंट हमेशा के लिए हटाएँ?">' . act('delappt') . '<input type="hidden" name="id" value="' . $a['id'] . '"><button class="link red">हमेशा के लिए हटाएँ</button></form>' : ''), 'appts');
+}
+if ($p === 'leaves') {
+    $h = '<p>छुट्टी वाले दिन वेबसाइट पर उस डॉक्टर की बुकिंग अपने आप बंद रहती है।</p><form method="post" class="box">' . act('leave') . '<div class="f"><label for="slug">डॉक्टर</label><select id="slug" name="slug" required>' . doctor_options('', 'चुनें') . '</select></div>' . field('d1', 'कब से', '', '', 'date', 'required') . field('d2', 'कब तक', '', 'एक दिन की छुट्टी हो तो ख़ाली छोड़ें', 'date') . '<button class="btn main">छुट्टी जोड़ें</button></form><ul class="plist">';
+    foreach (q('SELECT * FROM leaves WHERE d2>=? ORDER BY d1', [date('Y-m-d')]) as $l) $h .= '<li><span><b>' . e(doctor($l['slug'])['name'][0] ?? $l['slug']) . '</b>: ' . dmy($l['d1']) . ($l['d2'] !== $l['d1'] ? ' से ' . dmy($l['d2']) : '') . '</span><form method="post">' . act('unleave') . '<input type="hidden" name="id" value="' . $l['id'] . '"><button class="link red">हटाएँ</button></form></li>';
+    page('डॉक्टर की छुट्टी', $h . '</ul>', 'leaves');
+}
+if ($p === 'doctors') {
+    $h = '<ul class="plist">';
+    foreach (content()['doctors'] as $d) {
+        $r = q('SELECT * FROM doctors WHERE slug=?', [$d['slug']])->fetch() ?: [];
+        $need = array_filter(['डिग्री' => empty($r['degree']), 'रजिस्ट्रेशन' => empty($r['reg']), 'OPD का समय' => !q('SELECT 1 FROM shifts WHERE slug=?', [$d['slug']])->fetchColumn(), 'फ़ोटो' => empty($r['photo'])]);
+        $h .= '<li><span><b>' . e($d['name'][0]) . '</b>, ' . e($d['speciality'][0]) . '<br><small>' . ($need ? 'बाकी: ' . implode(', ', array_keys($need)) : 'सब भरा है') . '</small></span><a class="btn line sm" href="./?p=doctor&amp;slug=' . e($d['slug']) . '">बदलें</a></li>';
+    }
+    page('डॉक्टर और OPD', $h . '</ul>', 'doctors');
+}
+if ($p === 'doctor') {
+    $d = doctor($slug) ?? go('p=doctors');
+    $r = q('SELECT * FROM doctors WHERE slug=?', [$slug])->fetch() ?: ['degree' => '', 'reg' => '', 'exp_hi' => '', 'exp_en' => '', 'slot_min' => 15, 'per_slot' => 2, 'photo' => ''];
+    $w = []; foreach (q('SELECT * FROM shifts WHERE slug=? ORDER BY s', [$slug]) as $s) $w[$s['dow']][] = $s;
+    $h = '<form method="post" class="box wide">' . act('doctor') . '<input type="hidden" name="slug" value="' . e($slug) . '">' . field('degree', 'डिग्री', $r['degree'], 'जैसे MBBS, MS (Ortho)') . field('reg', 'रजिस्ट्रेशन नंबर', $r['reg']) . field('exp_hi', 'अनुभव (हिंदी)', $r['exp_hi'], 'जैसे 12 वर्ष') . field('exp_en', 'अनुभव (English)', $r['exp_en'], 'जैसे 12 years')
+        . '<fieldset><legend>OPD का साप्ताहिक समय</legend><p><small>जिस दिन OPD नहीं है उसे ख़ाली छोड़ें। दूसरी पाली हो तो आगे के दो ख़ाने भरें।</small></p><table class="week"><tr><th>दिन</th><th>पहली पाली</th><th>दूसरी पाली</th></tr>';
+    foreach ([1, 2, 3, 4, 5, 6, 0] as $n) {
+        $h .= '<tr><th>' . DAYS[$n] . '</th>';
+        for ($i = 0; $i < 2; $i++) $h .= '<td><input type="time" name="s' . $n . '_' . $i . '" value="' . e($w[$n][$i]['s'] ?? '') . '" aria-label="' . DAYS[$n] . ' पाली ' . ($i + 1) . ' शुरू"> से <input type="time" name="e' . $n . '_' . $i . '" value="' . e($w[$n][$i]['e'] ?? '') . '" aria-label="' . DAYS[$n] . ' पाली ' . ($i + 1) . ' ख़त्म"></td>';
+        $h .= '</tr>';
+    }
+    $h .= '</table></fieldset>' . field('slot_min', 'हर कितने मिनट पर नया समय', (string)$r['slot_min'], '', 'number', 'min="5" max="120"') . field('per_slot', 'एक समय पर कितने मरीज़', (string)$r['per_slot'], '', 'number', 'min="1" max="50"') . '<button class="btn main">सेव करें</button></form>'
+        . '<h2>फ़ोटो</h2>' . ($r['photo'] ? '<img class="thumb" src="../api/photo.php?f=' . e($r['photo']) . '" alt="' . e($d['name'][0]) . '">' : '') . '<form method="post" enctype="multipart/form-data" class="box">' . act('docphoto') . '<input type="hidden" name="slug" value="' . e($slug) . '">' . field('photo', 'नई फ़ोटो', '', 'खड़ी फ़ोटो, चेहरा बीच में', 'file', 'accept="image/jpeg,image/png,image/webp" required') . '<button class="btn main">फ़ोटो लगाएँ</button></form>'
+        . ($r['photo'] ? '<form method="post" data-confirm="फ़ोटो हटाएँ?">' . act('docphoto') . '<input type="hidden" name="slug" value="' . e($slug) . '"><input type="hidden" name="remove" value="1"><button class="link red">फ़ोटो हटाएँ</button></form>' : '');
+    page($d['name'][0], $h, 'doctors');
+}
+if ($p === 'items') {
+    $h = '<form method="post" class="box">' . act('item') . '<div class="f"><label for="type">क्या जोड़ना है</label><select id="type" name="type">' . options(ITEM_TYPES, 'notice') . '</select></div>' . field('title_hi', 'शीर्षक (हिंदी)', '', 'रिव्यू में मरीज़ का नाम, जैसा Google पर है', 'text', 'required') . field('title_en', 'शीर्षक (English)', '', 'ख़ाली छोड़ने पर हिंदी वाला दिखेगा') . area('body_hi', 'पूरा विवरण (हिंदी)', '', 'पैकेज में हर जाँच अलग लाइन में लिखें। रिव्यू में Google का असली रिव्यू, शब्दशः।') . area('body_en', 'पूरा विवरण (English)') . field('extra', 'क़ीमत, तारीख़ या रेटिंग', '', 'पैकेज: ₹999। कैंप: 12 जनवरी, सुबह 9 बजे। रिव्यू: 1 से 5') . field('until', 'इस तारीख़ के बाद अपने आप हटे', '', 'ज़रूरी नहीं', 'date') . '<button class="btn main">जोड़ें</button></form><ul class="plist">';
+    foreach (q('SELECT * FROM items ORDER BY id DESC') as $i) $h .= '<li><span><b>' . ITEM_TYPES[$i['type']] . ':</b> ' . e($i['title_hi']) . ' <small>' . e($i['extra']) . ($i['until'] ? ' · ' . dmy($i['until']) . ' तक' . ($i['until'] < date('Y-m-d') ? ' (हट चुका)' : '') : '') . '</small></span><form method="post" data-confirm="इसे हटाएँ?">' . act('delitem') . '<input type="hidden" name="id" value="' . $i['id'] . '"><button class="link red">हटाएँ</button></form></li>';
+    page('सूचना, पैकेज और रिव्यू', $h . '</ul>', 'items');
+}
+if ($p === 'photos') {
+    $h = '<p>मरीज़ का चेहरा दिखे तो उनकी लिखित अनुमति के बिना फ़ोटो न लगाएँ।</p><form method="post" enctype="multipart/form-data" class="box">' . act('photo') . '<div class="f"><label for="kind">कहाँ दिखे</label><select id="kind" name="kind"><option value="gallery">गैलरी में</option><option value="hero">वेबसाइट की पहली स्क्रीन पर (अस्पताल की इमारत)</option></select></div>' . field('photo', 'फ़ोटो', '', '', 'file', 'accept="image/jpeg,image/png,image/webp" required') . field('cap_hi', 'नाम (हिंदी)', '', 'जैसे रिसेप्शन, ICU') . field('cap_en', 'नाम (English)') . '<button class="btn main">फ़ोटो जोड़ें</button></form><div class="thumbs">';
+    foreach (q('SELECT * FROM photos ORDER BY id DESC') as $x) $h .= '<figure><img src="../api/photo.php?f=' . e($x['file']) . '" alt=""><figcaption>' . ($x['kind'] === 'hero' ? 'पहली स्क्रीन' : e($x['cap_hi'])) . '</figcaption><form method="post" data-confirm="फ़ोटो हटाएँ?">' . act('delphoto') . '<input type="hidden" name="id" value="' . $x['id'] . '"><button class="link red">हटाएँ</button></form></figure>';
+    page('फ़ोटो', $h . '</div>', 'photos');
+}
+if ($p === 'settings') {
+    $f = fn($k, $label, $hint = '', $type = 'text', $attr = '') => field($k, $label, setting($k), $hint, $type, $attr);
+    $on = explode(',', setting('schemes'));
+    $h = '<form method="post" class="box wide">' . act('settings') . '<fieldset><legend>वेबसाइट से बुकिंग</legend><label class="chk"><input type="checkbox" name="booking" value="1"' . (booking_on() ? ' checked' : '') . '> चालू रखें। बुकिंग सीधे इस पैनल में आएगी।</label><p><small>तभी चालू करें जब कोई रोज़ यह पैनल देखे। बंद रहने पर फ़ॉर्म WhatsApp पर जाता है।</small></p><label class="chk"><input type="checkbox" name="video" value="1"' . (setting('video') === '1' ? ' checked' : '') . '> मरीज़ वीडियो परामर्श माँग सके। वीडियो का लिंक आप WhatsApp पर भेजेंगे।</label>' . field('notify_email', 'नई बुकिंग की सूचना इस ईमेल पर', setting('notify_email', HOSPITAL_EMAIL), '', 'email') . '</fieldset><fieldset><legend>अभी मान्य योजनाएँ</legend>';
+    foreach (content()['schemes'] as $s) $h .= '<label class="chk"><input type="checkbox" name="schemes[]" value="' . e($s['slug']) . '"' . (in_array($s['slug'], $on, true) ? ' checked' : '') . '> ' . e($s['name'][0]) . '</label>';
+    $h .= '</fieldset><fieldset><legend>जानकारी</legend><p><small>सिर्फ़ सही आँकड़े भरें। ख़ाली छोड़ी हुई चीज़ वेबसाइट पर नहीं दिखती।</small></p>' . $f('opd_hi', 'OPD का समय (हिंदी)', 'जैसे सोमवार से शनिवार, सुबह 9 से शाम 6') . $f('opd_en', 'OPD का समय (English)', 'जैसे Mon to Sat, 9 am to 6 pm') . $f('established', 'स्थापना वर्ष') . $f('beds', 'बेड') . $f('surgeries', 'अब तक की सर्जरी') . $f('rating', 'Google रेटिंग', 'जैसे 4.6') . $f('rating_count', 'Google रिव्यू की संख्या') . $f('review_url', 'Google रिव्यू का लिंक', 'Google Business Profile में "Ask for reviews" से मिलता है। QR पोस्टर भी इसी पर ले जाता है।', 'url') . $f('pay_url', 'ऑनलाइन भुगतान का लिंक', 'जैसे Razorpay Payment Page। पक्के अपॉइंटमेंट वाले मरीज़ को दिखता है।', 'url') . '</fieldset><fieldset><legend>निदेशक का संदेश</legend>' . area('message_hi', 'संदेश (हिंदी)', setting('message_hi')) . area('message_en', 'संदेश (English)', setting('message_en')) . $f('message_by_hi', 'नाम और पद (हिंदी)') . $f('message_by_en', 'नाम और पद (English)') . '</fieldset><button class="btn main">सेव करें</button></form>';
+    page('अस्पताल की जानकारी', $h, 'settings');
+}
+if ($p === 'stats') {
+    $from = date('Y-m-d', strtotime('-29 days'));
+    $t = q('SELECT event, SUM(n) FROM hits WHERE day>=? GROUP BY event', [$from])->fetchAll(PDO::FETCH_KEY_PAIR);
+    $h = '<p>पिछले 30 दिन। सिर्फ़ गिनती रखी जाती है, किसी विज़िटर की पहचान नहीं।</p><table class="ptable"><tr><th>पेज खुले</th><td>' . (int)($t['view'] ?? 0) . '</td></tr><tr><th>कॉल बटन दबा</th><td>' . (int)($t['call'] ?? 0) . '</td></tr><tr><th>WhatsApp दबा</th><td>' . (int)($t['wa'] ?? 0) . '</td></tr><tr><th>रास्ता देखा</th><td>' . (int)($t['map'] ?? 0) . '</td></tr><tr><th>अपॉइंटमेंट आए</th><td>' . (int)q('SELECT COUNT(*) FROM appts WHERE created>=?', [$from])->fetchColumn() . '</td></tr></table><h2>सबसे ज़्यादा देखे गए पेज</h2><table class="ptable">';
+    foreach (q("SELECT page, SUM(n) c FROM hits WHERE event='view' AND day>=? GROUP BY page ORDER BY c DESC LIMIT 20", [$from]) as $r) $h .= '<tr><th>' . e($r['page']) . '</th><td>' . $r['c'] . '</td></tr>';
+    page('विज़िटर', $h . '</table>', 'stats');
+}
+if ($p === 'users') {
+    $h = '<form method="post" class="box">' . act('user') . field('name', 'नाम', '', '', 'text', 'required autocomplete="off"') . field('pw', 'पासवर्ड', '', 'कम से कम 10 अक्षर', 'password', 'required minlength="10" autocomplete="new-password"') . '<div class="f"><label for="role">क्या कर सके</label><select id="role" name="role"><option value="staff">सिर्फ़ अपॉइंटमेंट और छुट्टी (रिसेप्शन)</option><option value="owner">सब कुछ (मालिक)</option></select></div><button class="btn main">स्टाफ़ जोड़ें</button></form><ul class="plist">';
+    foreach (q('SELECT * FROM users ORDER BY id') as $x) $h .= '<li><span><b>' . e($x['name']) . '</b>, ' . ($x['role'] === 'owner' ? 'मालिक' : 'रिसेप्शन') . '</span>' . ($x['id'] !== $me['id'] ? '<form method="post" data-confirm="' . e($x['name']) . ' का लॉगिन हटाएँ?">' . act('deluser') . '<input type="hidden" name="id" value="' . $x['id'] . '"><button class="link red">हटाएँ</button></form>' : '') . '</li>';
+    $h .= '</ul><h2>हाल के बदलाव</h2><table class="ptable">';
+    foreach (q('SELECT * FROM log ORDER BY rowid DESC LIMIT 50') as $x) $h .= '<tr><th>' . date('d-m, g:i A', strtotime($x['at'])) . '</th><td>' . e($x['who']) . ': ' . e($x['what']) . '</td></tr>';
+    page('स्टाफ़', $h . '</table>', 'users');
+}
+if ($p === 'me') page('पासवर्ड बदलें', '<form method="post" class="box">' . act('password') . field('old', 'पुराना पासवर्ड', '', '', 'password', 'required autocomplete="current-password"') . field('pw', 'नया पासवर्ड', '', 'कम से कम 10 अक्षर', 'password', 'required minlength="10" autocomplete="new-password"') . '<button class="btn main">बदलें</button></form>', 'me');
+go('p=appts');

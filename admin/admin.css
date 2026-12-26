@@ -1,0 +1,57 @@
+/* Staff panel; colours and fields come from css/style.css */
+body.panel { padding: 0; background: var(--mint); font-size: 1.05rem; }
+.ptop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 10px 24px; background: #0B4F4A; color: #fff; }
+.ptop nav { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; }
+.ptop a, .ptop .link { padding: 9px 12px; border-radius: 8px; color: #fff; text-decoration: none; }
+.ptop [aria-current] { background: #0F766E; font-weight: 700; }
+.ptop :focus-visible { outline-color: #fff; }
+.pme { display: flex; align-items: center; }
+.pmain { width: min(980px, 100% - 32px); margin: 30px auto 80px; }
+.pmain h1 { margin-bottom: 20px; font-size: 1.9rem; }
+.pmain h2 { margin: 30px 0 12px; font-size: 1.4rem; }
+.pmain > .note { margin-bottom: 20px; background: var(--mint-2); }
+.pmain .note.em { margin: 14px 0; background: var(--red-bg); }
+.pmain small, .dim { color: var(--soft); font-size: .98rem; line-height: 1.45; }
+.link { background: none; border: 0; padding: 8px 0; color: var(--teal); text-decoration: underline; }
+.link.red { color: var(--red-ink); }
+.box { display: grid; gap: 16px; max-width: 520px; margin: 18px 0 26px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.box.wide { max-width: none; }
+.box .btn { justify-self: start; }
+.f small { display: block; margin-top: 4px; }
+fieldset { display: grid; gap: 14px; min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--r); }
+legend { padding: 0 8px; font-weight: 700; font-size: 1.2rem; }
+.chk { display: flex; gap: 10px; align-items: flex-start; }
+.chk input { flex: none; width: 22px; height: 22px; margin-top: 4px; accent-color: #0F766E; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs a:not(.btn) { padding: 9px 16px; border: 1.5px solid var(--line); border-radius: var(--r); background: var(--card); text-decoration: none; }
+.tabs [aria-current] { background: var(--teal) !important; color: var(--on-teal); font-weight: 700; }
+.tabs .btn { margin-left: auto; }
+.filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 18px 0; }
+.filter label { display: grid; font-size: 1rem; }
+.filter input, .filter select, .week input { min-height: 46px; padding: 6px 10px; background: var(--card); border: 1.5px solid var(--field); border-radius: 10px; }
+.empty { padding: 40px 0; text-align: center; color: var(--soft); }
+.appt { display: grid; grid-template-columns: 1fr auto; gap: 12px 24px; align-items: center; margin-bottom: 12px; padding: 18px 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow-wrap: anywhere; }
+.appt h2 { margin: 0; font-size: 1.25rem; }
+.tag { padding: 2px 10px; border-radius: 6px; background: var(--mint-2); color: var(--teal); font-size: .95rem; white-space: nowrap; }
+.s-new .tag { background: #FEF3C7; color: #7A4B00; }
+.s-cancelled .tag, .s-noshow .tag { background: var(--red-bg); color: var(--red-ink); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 330px; }
+.plist li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.week { width: 100%; border-collapse: collapse; }
+.week th, .week td { padding: 7px 8px 7px 0; text-align: left; }
+.thumb { width: 160px; border-radius: var(--r); }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 18px; }
+.thumbs img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
+.ptable { width: 100%; border-collapse: collapse; background: var(--card); }
+.ptable th, .ptable td { padding: 10px 14px; border: 1px solid var(--line); text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .ptop { padding: 10px 16px; }
+  .appt { grid-template-columns: 1fr; }
+  .acts { justify-content: flex-start; max-width: none; }
+  .tabs .btn { margin-left: 0; }
+  .week tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .week tr:first-child { display: none; }
+  .week th, .week td { display: block; padding: 3px 0; }
+  .week input { width: 42%; }
+  .box { padding: 18px 16px; } fieldset { padding: 14px 12px; }
+}
