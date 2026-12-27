@@ -9,6 +9,7 @@ ini_set('display_errors', '0');
 const STATUSES = ['new' => 'नया', 'confirmed' => 'पक्का', 'done' => 'दिखा दिया', 'noshow' => 'नहीं आए', 'cancelled' => 'रद्द'];
 const DAYS = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
 const HOSPITAL_PHONE = '01572-271272';
+const HOSPITAL_WHATSAPP = '9462538430';
 const HOSPITAL_EMAIL = 'noblesikar@gmail.com';
 
 function data_dir(): string {
@@ -188,6 +189,8 @@ const WA_MODES = ['' => 'बंद', 'aisensy' => 'AiSensy', 'meta' => 'Meta Clo
 const WA_TEMPLATE = "नमस्ते {{1}},\nNoble Care Hospital, सीकर में आपके लिए नया अपॉइंटमेंट आया है।\nमरीज़: {{2}}\nतारीख़: {{3}}\nसमय: {{4}}\nमरीज़ का फ़ोन: {{5}}\nबुकिंग नंबर: {{6}}\nयह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।";
 
 function wa_on(): bool { return setting('wa_mode') !== '' && setting('wa_key') !== '' && setting('wa_template') !== '' && (setting('wa_mode') !== 'meta' || setting('wa_phone_id') !== ''); }
+/** The hospital's own number that hears about every website booking. */
+function hospital_wa(): string { return setting('wa_self', HOSPITAL_WHATSAPP); }
 function doctor_wa(string $slug): string { return $slug === '' ? '' : (string)q('SELECT wa FROM doctors WHERE slug=?', [$slug])->fetchColumn(); }
 
 /** The six values of WA_TEMPLATE, in order. The illness note is left out on purpose. */
@@ -213,7 +216,7 @@ function wa_send(string $to, array $values): string {
     $c = curl_init($url);
     curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_HTTPHEADER => [...$head, 'Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
     $raw = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE);
-    if ($raw === false) return 'WhatsApp सेवा से जवाब नहीं मिला। दोबारा भेजने से पहले डॉक्टर से पूछ लें, मैसेज शायद पहुँच गया हो।';
+    if ($raw === false) return 'WhatsApp सेवा से जवाब नहीं मिला। मैसेज शायद पहुँच गया हो, दोबारा भेजने से पहले उस फ़ोन पर देख लें।';
     $r = json_decode((string)$raw, true); $r = is_array($r) ? $r : [];
     if (setting('wa_mode') === 'meta' ? $code === 200 && !empty($r['messages'][0]['id']) : $code >= 200 && $code < 300 && !in_array($r['success'] ?? true, [false, 'false'], true)) return '';
     $n = (int)($r['error']['code'] ?? 0);
@@ -221,6 +224,14 @@ function wa_send(string $to, array $values): string {
     if ($why !== '') return $why;
     $m = $r['error']['message'] ?? $r['errorMessage'] ?? $r['message'] ?? '';
     return "WhatsApp सेवा ने मना किया ($code)" . (is_string($m) && $m !== '' ? ': ' . mb_substr(str_replace($key, '***', $m), 0, 160) : '।');
+}
+
+/** Tells the hospital's own number about one booking; the last problem is shown in the panel. */
+function wa_hospital(array $a): void {
+    $to = hospital_wa(); $d = doctor($a['doctor']);
+    if (!wa_on() || $to === '' || $to === doctor_wa($a['doctor'])) return;
+    $v = wa_values($a); $v[0] = 'Noble Care टीम (' . ($d ? $d['name'][0] : 'डॉक्टर तय नहीं') . ')';
+    set_setting('wa_self_err', allow('wa-day', 300, 86400) ? wa_send($to, $v) : 'आज के 300 मैसेज पूरे हो गए।');
 }
 
 /** Tells the doctor about one booking and notes the result on it. */

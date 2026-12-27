@@ -30,7 +30,7 @@ function page(string $title, string $body, string $cur = ''): never {
     echo '<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . ' | Noble Care पैनल</title><link rel="icon" href="../images/favicon.svg"><link rel="stylesheet" href="' . $css('../css/style.css') . '"><link rel="stylesheet" href="' . $css('admin.css') . '"></head><body class="panel">';
     if ($me) {
         $nav = ['appts' => 'अपॉइंटमेंट', 'leaves' => 'डॉक्टर की छुट्टी'];
-        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'wa' => 'डॉक्टर को WhatsApp', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
+        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'wa' => 'WhatsApp सूचना', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
         echo '<header class="ptop"><b>Noble Care पैनल</b><nav aria-label="पैनल">';
         foreach ($nav as $k => $n) echo '<a href="./?p=' . $k . '"' . ($k === $cur ? ' aria-current="page"' : '') . '>' . $n . '</a>';
         echo '</nav><div class="pme"><a href="./?p=me"' . ($cur === 'me' ? ' aria-current="page"' : '') . '>' . e($me['name']) . '</a><form method="post">' . act('logout') . '<button class="link">बाहर निकलें</button></form></div></header>';
@@ -202,14 +202,16 @@ if ($do !== '') {
         drop_photo($old); audit('डॉक्टर की फ़ोटो: ' . $slug); go('p=doctor&slug=' . $slug, 'फ़ोटो सेव हो गई।');
     }
     if ($do === 'wadocs') {
-        $new = [];
+        $new = []; $own = str('wa_self', 30); $self = mobile($own);
+        if ($own !== '' && $self === '') go('p=wa', 'अस्पताल का नंबर 10 अंकों का मोबाइल नंबर होना चाहिए।', true);
         foreach (content()['doctors'] as $d) {
             $v = str('wa_' . $d['slug'], 30); $new[$d['slug']] = mobile($v);
             if ($v !== '' && $new[$d['slug']] === '') go('p=wa', $d['name'][0] . ' का नंबर 10 अंकों का मोबाइल नंबर होना चाहिए।', true);
         }
         db()->beginTransaction();
         foreach ($new as $k => $v) q('INSERT INTO doctors(slug,wa) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET wa=excluded.wa', [$k, $v]);
-        db()->commit(); audit('डॉक्टरों के WhatsApp नंबर बदले'); go('p=wa', 'नंबर सेव हो गए।');
+        set_setting('wa_self', $self); set_setting('wa_self_err', '');
+        db()->commit(); audit('WhatsApp नंबर बदले'); go('p=wa', 'नंबर सेव हो गए।');
     }
     if ($do === 'waset') {
         $mode = str('wa_mode', 10); $key = preg_replace('/\s+/', '', str('wa_key', 2000)); $pid = str('wa_phone_id', 30); $tpl = str('wa_template', 120);
@@ -391,14 +393,15 @@ if ($p === 'photos') {
     page('फ़ोटो', $h . '</div>', 'photos');
 }
 if ($p === 'wa') {
-    $nums = q('SELECT slug, wa FROM doctors')->fetchAll(PDO::FETCH_KEY_PAIR); $have = count(array_filter($nums));
-    $h = '<p class="note' . (wa_on() && $have ? '' : ' em') . '"><span>' . (wa_on() ? ($have ? 'अपने आप मैसेज चालू है। वेबसाइट से बुकिंग आते ही उस डॉक्टर को मैसेज जाएगा।' : 'सेवा जुड़ गई है, पर किसी डॉक्टर का नंबर नहीं भरा है।') : 'अपने आप मैसेज बंद है। डॉक्टर का नंबर भरते ही अपॉइंटमेंट के आगे "डॉक्टर को भेजें" बटन आ जाएगा।') . '</span></p>'
-        . '<h2>1. डॉक्टरों के WhatsApp नंबर</h2><p>ये नंबर वेबसाइट पर कहीं नहीं दिखते। जिसे मैसेज नहीं चाहिए उसका ख़ाली छोड़ दें।</p><form method="post" class="box">' . act('wadocs');
+    $nums = q('SELECT slug, wa FROM doctors')->fetchAll(PDO::FETCH_KEY_PAIR); $have = count(array_filter($nums)) || hospital_wa() !== ''; $bad = wa_on() ? setting('wa_self_err') : '';
+    $h = '<p class="note' . (wa_on() && $have ? '' : ' em') . '"><span>' . (wa_on() ? ($have ? 'अपने आप मैसेज चालू है। वेबसाइट से बुकिंग आते ही अस्पताल के नंबर और उस डॉक्टर को मैसेज जाएगा।' : 'सेवा जुड़ गई है, पर कोई नंबर नहीं भरा है।') : 'अपने आप मैसेज बंद है। डॉक्टर का नंबर भरते ही अपॉइंटमेंट के आगे "डॉक्टर को भेजें" बटन आ जाएगा।') . '</span></p>'
+        . ($bad !== '' ? '<p class="note em"><span>अस्पताल के नंबर पर पिछला मैसेज नहीं गया। ' . e($bad) . '</span></p>' : '')
+        . '<h2>1. किसे मैसेज जाए</h2><p>डॉक्टरों के नंबर वेबसाइट पर कहीं नहीं दिखते। जिसे मैसेज नहीं चाहिए उसका ख़ाली छोड़ दें।</p><form method="post" class="box">' . act('wadocs') . field('wa_self', 'अस्पताल का नंबर (हर नई बुकिंग की सूचना)', hospital_wa(), 'अपने आप वाला मैसेज चालू होने पर ही आएगा।', 'tel', 'inputmode="numeric" autocomplete="off"');
     foreach (content()['doctors'] as $d) $h .= field('wa_' . $d['slug'], $d['name'][0], $nums[$d['slug']] ?? '', '', 'tel', 'inputmode="numeric" autocomplete="off"');
-    $h .= '<button class="btn main">नंबर सेव करें</button></form><h2>2. अपने आप मैसेज</h2><ol class="steps"><li>AiSensy में खाता बनाएँ और अस्पताल का WhatsApp Business नंबर जोड़ें। उनसे पहले पूछ लें कि नंबर फ़ोन के ऐप में भी चलता रहेगा (coexistence)।</li><li>नीचे वाला नमूना Utility और Hindi चुनकर मंज़ूरी के लिए भेजें।</li><li>AiSensy में उसी नमूने से API Campaign बनाकर Live करें।</li><li>API key और campaign का नाम यहाँ भरें, फिर जाँच मैसेज भेजें।</li></ol><div class="f gap"><label for="tpl">मैसेज का नमूना (ज्यों का त्यों कॉपी करें)</label><textarea id="tpl" rows="9" readonly>' . e(WA_TEMPLATE) . '</textarea><small>अगर Meta से सीधे खाता लिया है, तो नमूने का नाम छोटे अंग्रेज़ी अक्षरों में रखें, जैसे new_appointment</small></div>'
+    $h .= '<button class="btn main">नंबर सेव करें</button></form><h2>2. अपने आप मैसेज</h2><ol class="steps"><li>मैसेज भेजने के लिए एक <b>अलग नंबर</b> (नई SIM) लें। जिस नंबर से मैसेज जाते हैं, उसी पर सूचना नहीं आ सकती, इसलिए अस्पताल वाला नंबर यहाँ न जोड़ें।</li><li>AiSensy में खाता बनाकर वह नया नंबर जोड़ें।</li><li>नीचे वाला नमूना Utility और Hindi चुनकर मंज़ूरी के लिए भेजें।</li><li>AiSensy में उसी नमूने से API Campaign बनाकर Live करें।</li><li>API key और campaign का नाम यहाँ भरें, फिर जाँच मैसेज भेजें।</li></ol><div class="f gap"><label for="tpl">मैसेज का नमूना (ज्यों का त्यों कॉपी करें)</label><textarea id="tpl" rows="9" readonly>' . e(WA_TEMPLATE) . '</textarea><small>अगर Meta से सीधे खाता लिया है, तो नमूने का नाम छोटे अंग्रेज़ी अक्षरों में रखें, जैसे new_appointment</small></div>'
         . '<form method="post" class="box">' . act('waset') . '<div class="f"><label for="wa_mode">कौन-सी सेवा</label><select id="wa_mode" name="wa_mode">' . options(WA_MODES, setting('wa_mode')) . '</select></div>' . field('wa_key', 'API key या Access token', '', setting('wa_key') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'यह किसी को WhatsApp या फ़ोन पर न बताएँ।', 'password', 'autocomplete="off"') . field('wa_template', 'Campaign का नाम (AiSensy) या नमूने का नाम (Meta)', setting('wa_template'), '', 'text', 'autocomplete="off"') . field('wa_phone_id', 'Phone number ID', setting('wa_phone_id'), 'सिर्फ़ Meta के लिए। यह मोबाइल नंबर नहीं है।', 'text', 'inputmode="numeric" autocomplete="off"') . '<button class="btn main">सेव करें</button></form>';
     if (wa_on()) $h .= '<h2>3. जाँच मैसेज</h2><form method="post" class="box">' . act('watest') . field('to', 'किस WhatsApp नंबर पर भेजें', '', 'पहले अपने किसी दूसरे नंबर पर भेजकर देखें।', 'tel', 'required inputmode="numeric"') . '<button class="btn main">जाँच मैसेज भेजें</button></form>';
-    page('डॉक्टर को WhatsApp', $h, 'wa');
+    page('WhatsApp सूचना', $h, 'wa');
 }
 if ($p === 'settings') {
     $f = fn($k, $label, $hint = '', $type = 'text', $attr = '') => field($k, $label, setting($k), $hint, $type, $attr);

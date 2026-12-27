@@ -346,15 +346,17 @@
     times();
   };
 
-  var viaWhatsApp = function () {
-    var lines = [T('अपॉइंटमेंट का अनुरोध, Noble Care Hospital', 'Appointment request, Noble Care Hospital')];
+  // Without a booking number this is the request itself; with one it only tells the hospital about a saved booking
+  var viaWhatsApp = function (r) {
+    var lines = [r ? T('नमस्ते, मैंने वेबसाइट से अपॉइंटमेंट लिया है।', 'Hello, I have booked an appointment on the website.') : T('अपॉइंटमेंट का अनुरोध, Noble Care Hospital', 'Appointment request, Noble Care Hospital')];
     var line = function (hi, eng, v) { if (v) lines.push(T(hi, eng) + ': ' + v); };
+    if (r) line('बुकिंग नंबर', 'Booking number', r.ref);
     line('मरीज़ का नाम', 'Patient', f.name.value.trim());
     line('मोबाइल', 'Mobile', digits(f.phone.value));
     line('विभाग', 'Department', f.dept.selectedOptions[0].textContent);
     line('डॉक्टर', 'Doctor', f.doctor.value && f.doctor.selectedOptions[0].textContent);
     line('तारीख़', 'Date', f.date.value && dmy(f.date.value));
-    line('तकलीफ़', 'Problem', f.note.value.trim());
+    if (r) line('समय', 'Time', r.slot && clock(r.slot)); else line('तकलीफ़', 'Problem', f.note.value.trim());
     return 'https://wa.me/' + form.dataset.wa + '?text=' + encodeURIComponent(lines.join('\n'));
   };
   var status = $('.status', form);
@@ -377,6 +379,8 @@
       if (r.ref) {
         var done = h('div', { class: 'form done', tabindex: '-1' }, [h('h3', {}, T('अनुरोध अस्पताल पहुँच गया', 'Your request has reached the hospital')), h('p', {}, T('आपका बुकिंग नंबर:', 'Your booking number:')), h('p', { class: 'price' }, r.ref),
           h('p', {}, T('इसे लिख लें या स्क्रीनशॉट ले लें। अस्पताल फ़ोन या WhatsApp पर पुष्टि करेगा, तभी अपॉइंटमेंट पक्का मानें।', 'Write it down or take a screenshot. The hospital will confirm by phone or WhatsApp. Treat it as confirmed only then.')),
+          h('p', {}, T('अस्पताल के WhatsApp पर भी बता दें: नीचे का बटन दबाएँ, फिर WhatsApp में "भेजें" दबाएँ।', 'Please also tell the hospital on WhatsApp: tap the button below, then press Send in WhatsApp.')),
+          h('a', { class: 'btn main', href: viaWhatsApp(r), target: '_blank', rel: 'noopener' }, T('अस्पताल को WhatsApp करें', 'WhatsApp the hospital')),
           h('a', { class: 'btn line', href: new URL((en ? 'en/' : '') + 'my-appointment.html#' + r.ref, site).href }, T('स्थिति देखें', 'Check status'))]);
         form.replaceWith(done); done.focus();
         return;
