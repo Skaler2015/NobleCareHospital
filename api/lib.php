@@ -185,7 +185,7 @@ function notify(string $ref, array $a): void {
 }
 
 // ---- WhatsApp message to the doctor ----
-const WA_MODES = ['' => 'बंद', 'aisensy' => 'AiSensy', 'meta' => 'Meta Cloud API'];
+const WA_MODES = ['' => 'बंद', 'meta' => 'Meta से सीधे', 'aisensy' => 'AiSensy'];
 const WA_TEMPLATE = "नमस्ते {{1}},\nNoble Care Hospital, सीकर में आपके लिए नया अपॉइंटमेंट आया है।\nमरीज़: {{2}}\nतारीख़: {{3}}\nसमय: {{4}}\nमरीज़ का फ़ोन: {{5}}\nबुकिंग नंबर: {{6}}\nयह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।";
 
 function wa_on(): bool { return setting('wa_mode') !== '' && setting('wa_key') !== '' && setting('wa_template') !== '' && (setting('wa_mode') !== 'meta' || setting('wa_phone_id') !== ''); }
@@ -200,12 +200,40 @@ function wa_values(array $a): array {
     return [doctor($a['doctor'])['name'][0] ?? 'डॉक्टर साहब', mb_substr($name, 0, 40) ?: 'नाम पैनल में देखें', $a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं', $a['slot'] ? date('g:i A', strtotime($a['slot'])) : 'तय नहीं', $a['phone'], $a['ref']];
 }
 
+/** The address of this hospital's sending number at Meta. */
+function meta_url(string $end): string { return (getenv('NCH_META_URL') ?: 'https://graph.facebook.com') . '/v23.0/' . rawurlencode(setting('wa_phone_id')) . $end; }
+
+/** One JSON call to the WhatsApp service: [HTTP code, answer], or null when nothing came back. */
+function wa_post(string $url, array $head, array $body): ?array {
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_HTTPHEADER => [...$head, 'Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
+    $raw = curl_exec($c); $r = json_decode((string)$raw, true);
+    return $raw === false ? null : [(int)curl_getinfo($c, CURLINFO_RESPONSE_CODE), is_array($r) ? $r : []];
+}
+
+/** Why the service refused, in Hindi. The key never appears in it. */
+function wa_why(int $code, array $r): string {
+    $why = [190 => 'Access token ग़लत है या उसकी मियाद ख़त्म हो गई है।', 131026 => 'इस नंबर पर मैसेज नहीं पहुँच सकता। नंबर जाँचें।', 131030 => 'Meta खाता अभी जाँच मोड में है, यह नंबर उसकी सूची में नहीं है।', 131042 => 'Meta खाते में भुगतान का तरीका नहीं जुड़ा है।', 132000 => 'नमूने में ख़ानों की गिनती अलग है। नमूना ठीक वैसा ही बनाएँ जैसा पैनल में लिखा है।', 132001 => 'इस नाम का मंज़ूर नमूना हिंदी में नहीं मिला।',
+        133005 => 'PIN मेल नहीं खाया। इस नंबर का पुराना PIN लिखें या WhatsApp Manager में PIN बदलें।', 133006 => 'पहले Meta में OTP डालकर नंबर की पुष्टि करें।', 133010 => 'नंबर अभी चालू नहीं है। पैनल के "WhatsApp सूचना" पेज पर "नंबर चालू करें" दबाएँ।', 133016 => 'बहुत बार कोशिश हो गई। तीन दिन बाद दोबारा करें।'][(int)($r['error']['code'] ?? 0)] ?? '';
+    if ($why !== '') return $why;
+    $m = $r['error']['message'] ?? $r['errorMessage'] ?? $r['message'] ?? '';
+    return "WhatsApp सेवा ने मना किया ($code)" . (is_string($m) && $m !== '' ? ': ' . mb_substr(str_replace(setting('wa_key'), '***', $m), 0, 160) : '।');
+}
+
+/** Switches a new number on at Meta, once, before its first message. The PIN is not kept. */
+function wa_register(string $pin): string {
+    if (!function_exists('curl_init')) return 'Hostinger के PHP Configuration में curl extension चालू करें।';
+    $a = wa_post(meta_url('/register'), ['Authorization: Bearer ' . setting('wa_key')], ['messaging_product' => 'whatsapp', 'pin' => $pin]);
+    if (!$a) return 'WhatsApp सेवा से जवाब नहीं मिला। थोड़ी देर बाद करें।';
+    return $a[0] === 200 && ($a[1]['success'] ?? false) ? '' : wa_why(...$a);
+}
+
 /** Sends the approved template. Returns '' when WhatsApp accepted it, otherwise the reason in Hindi. */
 function wa_send(string $to, array $values): string {
     if (!function_exists('curl_init')) return 'Hostinger के PHP Configuration में curl extension चालू करें।';
     $key = setting('wa_key'); $tpl = setting('wa_template');
     if (setting('wa_mode') === 'meta') {
-        $url = (getenv('NCH_META_URL') ?: 'https://graph.facebook.com') . '/v23.0/' . rawurlencode(setting('wa_phone_id')) . '/messages';
+        $url = meta_url('/messages');
         $head = ['Authorization: Bearer ' . $key];
         $body = ['messaging_product' => 'whatsapp', 'to' => '91' . $to, 'type' => 'template', 'template' => ['name' => $tpl, 'language' => ['code' => 'hi'], 'components' => [['type' => 'body', 'parameters' => array_map(fn($v) => ['type' => 'text', 'text' => $v], $values)]]]];
     } else {
@@ -213,17 +241,11 @@ function wa_send(string $to, array $values): string {
         $head = [];
         $body = ['apiKey' => $key, 'campaignName' => $tpl, 'destination' => '91' . $to, 'userName' => $values[0], 'source' => 'website', 'templateParams' => $values];
     }
-    $c = curl_init($url);
-    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_HTTPHEADER => [...$head, 'Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
-    $raw = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE);
-    if ($raw === false) return 'WhatsApp सेवा से जवाब नहीं मिला। मैसेज शायद पहुँच गया हो, दोबारा भेजने से पहले उस फ़ोन पर देख लें।';
-    $r = json_decode((string)$raw, true); $r = is_array($r) ? $r : [];
+    $a = wa_post($url, $head, $body);
+    if (!$a) return 'WhatsApp सेवा से जवाब नहीं मिला। मैसेज शायद पहुँच गया हो, दोबारा भेजने से पहले उस फ़ोन पर देख लें।';
+    [$code, $r] = $a;
     if (setting('wa_mode') === 'meta' ? $code === 200 && !empty($r['messages'][0]['id']) : $code >= 200 && $code < 300 && !in_array($r['success'] ?? true, [false, 'false'], true)) return '';
-    $n = (int)($r['error']['code'] ?? 0);
-    $why = [190 => 'Access token ग़लत है या उसकी मियाद ख़त्म हो गई है।', 131026 => 'डॉक्टर के इस नंबर पर मैसेज नहीं पहुँच सकता। नंबर जाँचें।', 131030 => 'Meta खाता अभी जाँच मोड में है, यह नंबर उसकी सूची में नहीं है।', 131042 => 'Meta खाते में भुगतान का तरीका नहीं जुड़ा है।', 132000 => 'नमूने में ख़ानों की गिनती अलग है। नमूना ठीक वैसा ही बनाएँ जैसा पैनल में लिखा है।', 132001 => 'इस नाम का मंज़ूर नमूना हिंदी में नहीं मिला।'][$n] ?? '';
-    if ($why !== '') return $why;
-    $m = $r['error']['message'] ?? $r['errorMessage'] ?? $r['message'] ?? '';
-    return "WhatsApp सेवा ने मना किया ($code)" . (is_string($m) && $m !== '' ? ': ' . mb_substr(str_replace($key, '***', $m), 0, 160) : '।');
+    return wa_why($code, $r);
 }
 
 /** Tells the hospital's own number about one booking; the last problem is shown in the panel. */
