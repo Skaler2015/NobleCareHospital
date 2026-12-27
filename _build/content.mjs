@@ -1,6 +1,10 @@
 // वेबसाइट का लेखन। हर चीज़ ['हिंदी', 'English'] के रूप में।
 // यहाँ सिर्फ़ सामान्य जानकारी है। अस्पताल के तथ्य data.mjs में हैं।
 
+import { hospital } from './data.mjs';
+
+const [phHi, phEn] = hospital.pharmacyOpd;
+
 export const departments = [
   {
     slug: 'orthopaedics', icon: 'bone',
@@ -142,10 +146,10 @@ export const departments = [
   },
   {
     slug: 'pharmacy', icon: 'pill',
-    name: ['24×7 फ़ार्मेसी', '24×7 Pharmacy'],
-    line: ['रात में भी दवा अस्पताल में ही', 'Medicines on site, even at night'],
-    intro: ['अस्पताल की फ़ार्मेसी दिन-रात खुली रहती है। दवा लेते समय खुराक और समय दोबारा पूछने में झिझकें नहीं।',
-      'The hospital pharmacy is open day and night. Never hesitate to ask again about the dose and timing.'],
+    name: ['फ़ार्मेसी', 'Pharmacy'],
+    line: [`OPD के लिए ${phHi}, इमरजेंसी के लिए 24×7`, `OPD patients ${phEn}, emergency patients 24×7`],
+    intro: [`OPD के मरीज़ों के लिए ${phHi} खुली रहती है। इमरजेंसी के मरीज़ों के लिए 24×7 खुली है।`,
+      `Open ${phEn} for OPD patients, and 24×7 for emergency patients.`],
     signsTitle: ['दवा लेते समय जाँचें', 'Check when buying medicine'],
     signs: [
       ['दवा का नाम पर्चे से मिलाएँ', 'Match the name with your prescription'],
@@ -200,10 +204,10 @@ export const checkups = [
 export const faqs = [
   { title: ['पता और समय', 'Location and hours'], items: [
     [['अस्पताल कहाँ है?', 'Where is the hospital?'], ['Noble Care Hospital सीकर में बस डिपो तिराहा पर है। संपर्क पेज पर नक्शा और रास्ता देखने का बटन है।', 'Noble Care Hospital is at Bus Depot Tiraha, Sikar. The contact page has a map and a directions button.']],
-    [['क्या इमरजेंसी 24 घंटे खुली है?', 'Is the emergency department open 24 hours?'], ['हाँ, इमरजेंसी, एम्बुलेंस और फ़ार्मेसी हफ़्ते के सातों दिन, 24 घंटे चालू हैं।', 'Yes. Emergency, ambulance and pharmacy run 24 hours a day, seven days a week.']],
+    [['क्या इमरजेंसी 24 घंटे खुली है?', 'Is the emergency department open 24 hours?'], ['हाँ, इमरजेंसी और एम्बुलेंस हफ़्ते के सातों दिन, 24 घंटे चालू हैं। इमरजेंसी के मरीज़ों के लिए फ़ार्मेसी भी 24×7 खुली है।', 'Yes. Emergency and ambulance run 24 hours a day, seven days a week. The pharmacy is also open 24×7 for emergency patients.']],
     [['OPD का समय क्या है?', 'What are the OPD hours?'], '{opd}'],
     [['फ़ोन और WhatsApp नंबर क्या हैं?', 'What are the phone and WhatsApp numbers?'], ['फ़ोन {tel} और WhatsApp {wa}। इमरजेंसी में हमेशा फ़ोन करें, WhatsApp नहीं।', 'Phone {tel} and WhatsApp {wa}. In an emergency always call, do not send a WhatsApp message.']],
-    [['क्या रात में दवा मिल जाएगी?', 'Can I get medicines at night?'], ['हाँ, अस्पताल की फ़ार्मेसी 24×7 खुली है।', 'Yes, the hospital pharmacy is open 24×7.']],
+    [['फ़ार्मेसी कब खुली रहती है? क्या रात में दवा मिलेगी?', 'When is the pharmacy open? Can I get medicines at night?'], [`OPD के मरीज़ों के लिए फ़ार्मेसी ${phHi} खुली रहती है। इमरजेंसी के मरीज़ों को दवा 24×7 मिलती है, रात में भी।`, `For OPD patients the pharmacy is open ${phEn}. Emergency patients can get medicines 24×7, including at night.`]],
     [['भर्ती मरीज़ से मिलने का समय क्या है?', 'What are the visiting hours?'], ['वार्ड और ICU में मिलने का समय अलग हो सकता है। आने से पहले {tel} पर पूछ लें।', 'Hours can differ for wards and the ICU. Please ask on {tel} before you come.']],
   ] },
   { title: ['अपॉइंटमेंट', 'Appointments'], items: [

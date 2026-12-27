@@ -18,6 +18,8 @@ export const hospital = {
   mapQuery: 'Noble Care Hospital, Bus Depot Tiraha, Sikar, Rajasthan',
 
   opd: null,           // जैसे ['सोमवार से शनिवार, सुबह 9 से शाम 6', 'Mon to Sat, 9 am to 6 pm']
+  // OPD के मरीज़ों के लिए फ़ार्मेसी का समय। इमरजेंसी के मरीज़ों के लिए वह 24×7 खुली है।
+  pharmacyOpd: ['सुबह 9 से शाम 7 बजे तक', '9 am to 7 pm'],
   established: null,   // जैसे 2010
   beds: null,          // जैसे 50
   surgeries: null,     // जैसे '5,000+'
