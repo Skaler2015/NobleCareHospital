@@ -186,7 +186,7 @@ function notify(string $ref, array $a): void {
 
 // ---- WhatsApp message to the doctor ----
 const WA_MODES = ['' => 'बंद', 'meta' => 'Meta से सीधे', 'aisensy' => 'AiSensy'];
-const WA_TEMPLATE = "नमस्ते {{1}},\nNoble Care Hospital, सीकर में आपके लिए नया अपॉइंटमेंट आया है।\nमरीज़: {{2}}\nतारीख़: {{3}}\nसमय: {{4}}\nमरीज़ का फ़ोन: {{5}}\nबुकिंग नंबर: {{6}}\nयह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।";
+const WA_TEMPLATE = "*नया अपॉइंटमेंट*\nNoble Care Hospital, सीकर\n\nनमस्ते {{1}},\nआपके लिए एक नया अपॉइंटमेंट आया है।\n\n*मरीज़:* {{2}}\n*तारीख़:* {{3}}\n*समय:* {{4}}\n*मरीज़ का फ़ोन:* {{5}}\n*बुकिंग नंबर:* {{6}}\n\n_यह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।_";
 
 function wa_on(): bool { return setting('wa_mode') !== '' && setting('wa_key') !== '' && setting('wa_template') !== '' && (setting('wa_mode') !== 'meta' || setting('wa_phone_id') !== ''); }
 /** The hospital's own number that hears about every website booking. */
