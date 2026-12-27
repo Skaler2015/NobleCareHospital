@@ -274,7 +274,7 @@
   var tell = function (k) { return (ERR[k] || ERR.fail)[L]; };
   var chk = $('.check');
   if (chk) {
-    chk.elements.ref.value = (location.hash.match(/^#(NC-\w{6})$/) || [])[1] || '';
+    chk.elements.ref.value = (location.hash.match(/^#(NCH?-\w{3,7})$/) || [])[1] || '';
     chk.addEventListener('submit', function (e) {
       e.preventDefault();
       var out = $('.result'), m = digits(chk.elements.phone.value);

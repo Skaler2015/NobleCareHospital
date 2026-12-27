@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib.php';
 need_post();
 if (!booking_on()) json_out(['error' => 'off'], 503);
-if (str('website') !== '') json_out(['ref' => new_ref()]); // hidden field: only bots fill it
+if (str('website') !== '') json_out(['ref' => 'NCH-000']); // hidden field: only bots fill it
 $a = ['name' => str('name', 80), 'phone' => mobile(str('phone', 30)), 'dept' => str('dept', 60), 'doctor' => str('doctor', 60), 'date' => str('date', 10), 'slot' => str('slot', 5), 'note' => str('note', 400), 'lang' => str('lang', 2) === 'en' ? 'en' : 'hi'];
 if (mb_strlen($a['name']) < 2) json_out(['error' => 'name'], 422);
 if ($a['phone'] === '') json_out(['error' => 'phone'], 422);

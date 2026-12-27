@@ -156,10 +156,17 @@ function slots(string $slug, string $date, int $ignore = 0): array {
 /** Bookings are kept for 180 days after the visit, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
 function purge(): void { q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
 
+/** NCH-001, NCH-002 and so on. Call it only inside a write lock; a number is never used twice, even after its booking is deleted. */
 function new_ref(): string {
-    $abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; $r = 'NC-';
-    for ($i = 0; $i < 6; $i++) $r .= $abc[random_int(0, strlen($abc) - 1)];
-    return $r;
+    $n = (int)setting('ref_last', '0') + 1; set_setting('ref_last', (string)$n);
+    return sprintf('NCH-%03d', $n);
+}
+/** The booking numbers a patient may mean: "NCH-007", "nch 7" or "7", and the older kind such as NC-X2MP2E. */
+function refs(string $typed): array {
+    $v = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $typed)); $out = [];
+    if (preg_match('/^(?:NCH)?0*([1-9]\d{0,6})$/', $v, $m)) $out[] = sprintf('NCH-%03d', $m[1]);
+    if (preg_match('/^(?:NC)?([A-Z0-9]{6})$/', $v, $m)) $out[] = 'NC-' . $m[1];
+    return $out;
 }
 
 /** Saves a booking inside one write lock, so two people can never take the last place. */
@@ -172,7 +179,7 @@ function book(array $a): array {
             if ($s['state'] === 'open' && !in_array($a['slot'], $s['slots'], true)) { db()->exec('ROLLBACK'); return ['error' => 'slot']; }
             if ($s['state'] === 'unknown') $a['slot'] = '';
         } else $a['slot'] = '';
-        do { $ref = new_ref(); } while (q('SELECT 1 FROM appts WHERE ref=?', [$ref])->fetchColumn());
+        $ref = new_ref();
         q('INSERT INTO appts(ref,created,name,phone,dept,doctor,date,slot,note,lang,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
             [$ref, date('Y-m-d H:i:s'), $a['name'], $a['phone'], $a['dept'], $a['doctor'], $a['date'], $a['slot'], $a['note'], $a['lang'], $a['status'] ?? 'new']);
         db()->exec('COMMIT');
