@@ -227,11 +227,41 @@ function wa_post(string $url, array $head, array $body): ?array {
 
 /** Why the service refused, in Hindi. The key never appears in it. */
 function wa_why(int $code, array $r): string {
-    $why = [190 => 'Access token ग़लत है या उसकी मियाद ख़त्म हो गई है।', 131026 => 'इस नंबर पर मैसेज नहीं पहुँच सकता। नंबर जाँचें।', 131030 => 'Meta खाता अभी जाँच मोड में है, यह नंबर उसकी सूची में नहीं है।', 131042 => 'Meta खाते में भुगतान का तरीका नहीं जुड़ा है।', 132000 => 'नमूने में ख़ानों की गिनती अलग है। नमूना ठीक वैसा ही बनाएँ जैसा पैनल में लिखा है।', 132001 => 'इस नाम का मंज़ूर नमूना हिंदी में नहीं मिला।',
+    $why = [190 => 'Access token ग़लत है या उसकी मियाद ख़त्म हो गई है।', 131026 => 'इस नंबर पर मैसेज नहीं पहुँच सकता। नंबर जाँचें।', 131030 => 'Meta खाता अभी जाँच मोड में है, यह नंबर उसकी सूची में नहीं है।', 131042 => 'Meta खाते में पैसे ख़त्म हो गए हैं या भुगतान का तरीका नहीं जुड़ा है।', 132000 => 'नमूने में ख़ानों की गिनती अलग है। नमूना ठीक वैसा ही बनाएँ जैसा पैनल में लिखा है।', 132001 => 'इस नाम का मंज़ूर नमूना हिंदी में नहीं मिला।',
         133005 => 'PIN मेल नहीं खाया। इस नंबर का पुराना PIN लिखें या WhatsApp Manager में PIN बदलें।', 133006 => 'पहले Meta में OTP डालकर नंबर की पुष्टि करें।', 133010 => 'नंबर अभी चालू नहीं है। पैनल के "WhatsApp सूचना" पेज पर "नंबर चालू करें" दबाएँ।', 133016 => 'बहुत बार कोशिश हो गई। तीन दिन बाद दोबारा करें।'][(int)($r['error']['code'] ?? 0)] ?? '';
     if ($why !== '') return $why;
     $m = $r['error']['message'] ?? $r['errorMessage'] ?? $r['message'] ?? '';
     return "WhatsApp सेवा ने मना किया ($code)" . (is_string($m) && $m !== '' ? ': ' . mb_substr(str_replace(setting('wa_key'), '***', $m), 0, 160) : '।');
+}
+
+/**
+ * What Meta charged, day by day: ['at','acc','cur','err','days' => [date => [cost, charged messages, free messages]]].
+ * Meta gives out charges but never the prepaid balance, and only for recent weeks, so each day is kept here.
+ */
+function wa_usage(string $account, bool $now = false): array {
+    $u = json_decode(setting('wa_usage'), true) ?: [];
+    if (($u['acc'] ?? '') !== $account) $u = ['at' => 0, 'acc' => $account, 'cur' => '', 'err' => '', 'days' => []];
+    if (!$now && $u['at'] > time() - ($u['err'] === '' ? 10800 : 600)) return $u;
+    $from = intdiv(time(), 86400) * 86400 - 80 * 86400;
+    $c = curl_init(meta_url('', $account) . '?fields=' . rawurlencode("currency,pricing_analytics.start($from).end(" . time() . ').granularity(DAILY).dimensions(PRICING_CATEGORY,PRICING_TYPE)'));
+    curl_setopt_array($c, [CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . setting('wa_key')], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8]);
+    $raw = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE); $r = json_decode((string)$raw, true); $u['at'] = time();
+    if (!is_array($r)) $u['err'] = 'Meta से जवाब नहीं मिला।';
+    elseif ($code !== 200) $u['err'] = in_array((int)($r['error']['code'] ?? 0), [10, 100, 200], true) ? 'Token को इस खाते का हिसाब देखने की अनुमति नहीं है (whatsapp_business_management)।' : wa_why($code, $r);
+    else {
+        $new = [];
+        foreach ((array)($r['pricing_analytics']['data'] ?? []) as $set) foreach ((array)($set['data_points'] ?? []) as $p) {
+            $d = date('Y-m-d', (int)($p['start'] ?? 0)); $new[$d] ??= [0, 0, 0];
+            $new[$d][0] += (float)($p['cost'] ?? 0);
+            $new[$d][str_starts_with((string)($p['pricing_type'] ?? ''), 'FREE') ? 2 : 1] += (int)($p['volume'] ?? 0);
+        }
+        // The first day may be cut short by Meta: a full figure kept earlier is better
+        $edge = date('Y-m-d', $from); if (isset($u['days'][$edge])) unset($new[$edge]);
+        $u['days'] = array_filter($new + $u['days'], fn($k) => $k >= date('Y-m-d', strtotime('-800 days')), ARRAY_FILTER_USE_KEY);
+        $u['cur'] = is_string($r['currency'] ?? null) ? $r['currency'] : $u['cur']; $u['err'] = '';
+    }
+    set_setting('wa_usage', json_encode($u, JSON_UNESCAPED_UNICODE));
+    return $u;
 }
 
 /** Switches a new number on at Meta, once, before its first message. The PIN is not kept. */

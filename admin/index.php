@@ -224,6 +224,18 @@ if ($do !== '') {
         db()->commit(); audit('WhatsApp सेवा: ' . WA_MODES[$mode]);
         go('p=wa', $mode === '' ? 'अपने आप मैसेज बंद है।' : (wa_on() ? ($mode === 'meta' ? 'सेव हो गया। नंबर नया है तो नीचे पहले उसे चालू करें, फिर जाँच मैसेज भेजें।' : 'सेव हो गया। अब नीचे से एक जाँच मैसेज भेजें।') : 'सेव हो गया, पर अभी अधूरा है। सारे ख़ाने भरें।'), $mode !== '' && !wa_on());
     }
+    if ($do === 'wafund') {
+        $sum = str_replace(',', '', str('fund', 12)); $day = str('fund_day', 10);
+        if ($sum === '') { set_setting('wa_fund', ''); set_setting('wa_fund_day', ''); go('p=wa', 'जमा रक़म हटा दी।'); }
+        if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $sum) || !is_date($day) || $day > date('Y-m-d')) go('p=wa', 'रक़म सिर्फ़ अंकों में लिखें और तारीख़ आज या उससे पहले की चुनें।', true);
+        set_setting('wa_fund', $sum); set_setting('wa_fund_day', $day); audit("Meta में जमा रक़म: ₹$sum"); go('p=wa', 'जमा रक़म सेव हो गई।');
+    }
+    if ($do === 'wacost') {
+        if (setting('wa_mode') !== 'meta' || setting('wa_key') === '') go('p=wa', 'पहले Meta का token सेव करें।', true);
+        if (!allow('wa-cost', 12, 3600)) go('p=wa', 'अभी-अभी देखा है। थोड़ी देर बाद करें।', true);
+        $u = wa_usage(setting('bot_account', BOT_ACCOUNT), true);
+        go('p=wa', $u['err'] === '' ? 'Meta से नया हिसाब आ गया।' : 'हिसाब नहीं आया। ' . $u['err'], $u['err'] !== '');
+    }
     if ($do === 'botset') {
         $mode = str('bot_mode', 5); $secret = str('bot_secret', 100); $own = str('bot_test', 30); $test = mobile($own);
         if (!isset(BOT_MODES[$mode])) go('p=bot', 'बॉट की हालत चुनें।', true);
@@ -426,12 +438,27 @@ if ($p === 'wa') {
     $nums = q('SELECT slug, wa FROM doctors')->fetchAll(PDO::FETCH_KEY_PAIR); $have = count(array_filter($nums)) || hospital_wa() !== ''; $bad = wa_on() ? setting('wa_self_err') : '';
     $h = '<p class="note' . (wa_on() && $have ? '' : ' em') . '"><span>' . (wa_on() ? ($have ? 'अपने आप मैसेज चालू है। वेबसाइट से बुकिंग आते ही अस्पताल के नंबर और उस डॉक्टर को मैसेज जाएगा।' : 'सेवा जुड़ गई है, पर कोई नंबर नहीं भरा है।') : 'अपने आप मैसेज बंद है। डॉक्टर का नंबर भरते ही अपॉइंटमेंट के आगे "डॉक्टर को भेजें" बटन आ जाएगा।') . '</span></p>'
         . ($bad !== '' ? '<p class="note em"><span>अस्पताल के नंबर पर पिछला मैसेज नहीं गया। ' . e($bad) . '</span></p>' : '')
+        . (setting('wa_mode') === 'meta' && setting('wa_key') !== '' ? '<p><a href="#cost">Meta का ख़र्च और बचे पैसे देखें</a></p>' : '')
         . '<h2>1. किसे मैसेज जाए</h2><p>डॉक्टरों के नंबर वेबसाइट पर कहीं नहीं दिखते। जिसे मैसेज नहीं चाहिए उसका ख़ाली छोड़ दें।</p><form method="post" class="box">' . act('wadocs') . field('wa_self', 'अस्पताल का नंबर (हर नई बुकिंग की सूचना)', hospital_wa(), 'अपने आप वाला मैसेज चालू होने पर ही आएगा।', 'tel', 'inputmode="numeric" autocomplete="off"');
     foreach (content()['doctors'] as $d) $h .= field('wa_' . $d['slug'], $d['name'][0], $nums[$d['slug']] ?? '', '', 'tel', 'inputmode="numeric" autocomplete="off"');
     $h .= '<button class="btn main">नंबर सेव करें</button></form><h2>2. अपने आप मैसेज</h2><ol class="steps"><li>एक <b>नई SIM</b> लें जिस पर WhatsApp न चल रहा हो। मैसेज इसी नंबर से जाएँगे। अस्पताल वाला नंबर यहाँ न जोड़ें, वरना उस पर सूचना नहीं आएगी।</li><li><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta के इस पेज</a> पर Facebook से लॉगिन करें, Create App दबाएँ और "Connect with customers through WhatsApp" चुनें। Privacy policy का लिंक माँगे तो यह दें: https://noblecarehospital.com/privacy.html</li><li>उस app के API Setup पेज पर नई SIM का नंबर जोड़ें और OTP डालें। वहाँ लिखा <b>Phone number ID</b> नीचे भरें।</li><li><a href="https://business.facebook.com/wa/manage/home/" target="_blank" rel="noopener">WhatsApp Manager</a> में भुगतान के लिए कार्ड जोड़ें।</li><li>वहीं Message templates में नया नमूना बनाएँ: नाम new_appointment, प्रकार Utility, भाषा Hindi। मैसेज नीचे से कॉपी करें और मंज़ूरी के लिए भेजें। {{1}} से {{6}} के उदाहरण माँगे तो कोई भी नकली नाम, तारीख़ और नंबर लिखें।</li><li><a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">Business Settings</a> के System users में नया user बनाएँ, उसे यह app और WhatsApp खाता दें, फिर बिना मियाद (Never) वाला token बनाएँ। अनुमति में whatsapp_business_messaging चुनें। API Setup पेज वाला token 24 घंटे में बंद हो जाता है, उसे न लें।</li><li>नीचे "Meta से सीधे" चुनकर सब भरें और सेव करें। फिर पेज के आख़िर में पहले नंबर चालू करें, उसके बाद जाँच मैसेज भेजें।</li></ol><div class="f gap"><label for="tpl">मैसेज का नमूना (ज्यों का त्यों कॉपी करें)</label><textarea id="tpl" rows="15" readonly>' . e(WA_TEMPLATE) . '</textarea></div>'
         . '<form method="post" class="box">' . act('waset') . '<div class="f"><label for="wa_mode">कौन-सी सेवा</label><select id="wa_mode" name="wa_mode">' . options(WA_MODES, setting('wa_mode')) . '</select></div>' . field('wa_key', 'API key या Access token', '', setting('wa_key') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'यह किसी को WhatsApp या फ़ोन पर न बताएँ।', 'password', 'autocomplete="off"') . field('wa_template', 'नमूने का नाम (AiSensy में campaign का नाम)', setting('wa_template'), 'जैसे new_appointment', 'text', 'autocomplete="off"') . field('wa_phone_id', 'Phone number ID', setting('wa_phone_id'), 'सिर्फ़ Meta के लिए। यह मोबाइल नंबर नहीं है।', 'text', 'inputmode="numeric" autocomplete="off"') . '<button class="btn main">सेव करें</button></form>';
     if (setting('wa_mode') === 'meta' && setting('wa_key') !== '' && setting('wa_phone_id') !== '') $h .= '<h2>नया नंबर चालू करें</h2><p>यह एक ही बार करना है। पहले Meta में OTP डालकर नंबर की पुष्टि कर लें।</p><form method="post" class="box">' . act('wareg') . field('pin', '6 अंकों का PIN', '', 'कोई भी 6 अंक ख़ुद चुनें और लिखकर रख लें। यह OTP नहीं है।', 'text', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"') . '<button class="btn main">नंबर चालू करें</button></form>';
     if (wa_on()) $h .= '<h2>जाँच मैसेज</h2><form method="post" class="box">' . act('watest') . field('to', 'किस WhatsApp नंबर पर भेजें', '', 'पहले अपने किसी दूसरे नंबर पर भेजकर देखें।', 'tel', 'required inputmode="numeric"') . '<button class="btn main">जाँच मैसेज भेजें</button></form>';
+    if (setting('wa_mode') === 'meta' && setting('wa_key') !== '' && function_exists('curl_init')) {
+        $u = wa_usage(setting('bot_account', BOT_ACCOUNT)); $fund = setting('wa_fund'); $since = setting('wa_fund_day'); $inr = $u['cur'] === 'INR';
+        $money = fn(float $x) => (['INR' => '₹', 'USD' => '$'][$u['cur']] ?? e($u['cur']) . ' ') . number_format($x, $x > 0 && $x < 0.1 ? 4 : 2);
+        $add = function (string $from, int $k) use ($u) { $n = 0; foreach ($u['days'] as $d => $v) if ($d >= $from) $n += $v[$k]; return $n; };
+        $month = date('Y-m-01'); $spent = $add($since, 0); $left = (float)$fund - $spent; $row = fn(string $a, string $b) => "<tr><th>$a</th><td>$b</td></tr>";
+        $h .= '<h2 id="cost">Meta का ख़र्च</h2>' . ($u['err'] !== '' ? '<p class="note em"><span>हिसाब नहीं आया। ' . e($u['err']) . ($u['days'] ? ' नीचे पिछला हिसाब है।' : '') . '</span></p>' : '');
+        if ($fund !== '' && $inr && $left < 50) $h .= '<p class="note em"><span>Meta में पैसे कम बचे हैं। ख़त्म होने पर सूचना वाले मैसेज रुक सकते हैं।</span></p>';
+        if ($u['err'] === '' || $u['days']) $h .= '<table class="ptable">'
+            . ($fund !== '' ? $row('जमा किए', '₹' . number_format((float)$fund, 2)) . $row(dmy($since) . ' से अब तक ख़र्च (अनुमान)', $money($spent)) . $row('बचे होंगे (अनुमान)', $inr ? '<b>₹' . number_format(max(0, $left), 2) . '</b>' : 'नहीं बता सकते, Meta का हिसाब रुपये में नहीं है') : '')
+            . $row('इस महीने ख़र्च (अनुमान)', $money($add($month, 0))) . $row('इस महीने शुल्क वाले मैसेज', (string)$add($month, 1)) . $row('इस महीने मुफ़्त मैसेज', (string)$add($month, 2)) . '</table>'
+            . (!$u['days'] ? '<p>Meta के हिसाब में अभी कोई मैसेज नहीं दिखा है। नए मैसेज कुछ देर से जुड़ते हैं।</p>' : '');
+        $h .= '<p><small>आख़िरी बार देखा: ' . date('d-m-Y, g:i A', $u['at']) . '। इसमें टैक्स नहीं जुड़ा है। पक्का बैलेंस <a href="https://business.facebook.com/billing_hub/accounts" target="_blank" rel="noopener">Meta के Billing पेज</a> पर Available funds में दिखता है।</small></p><form method="post">' . act('wacost') . '<button class="btn">अभी ताज़ा करें</button></form>'
+            . '<form method="post" class="box">' . act('wafund') . field('fund', 'Meta में कुल कितने रुपये डाले', $fund, 'पहली बार से अब तक का जोड़। दोबारा पैसे डालें तो यहाँ नया जोड़ लिखें।', 'text', 'inputmode="decimal" autocomplete="off"') . field('fund_day', 'पहली बार किस तारीख़ को डाले', $since ?: date('Y-m-d'), '', 'date', 'max="' . date('Y-m-d') . '"') . '<button class="btn main">सेव करें</button></form>';
+    }
     page('WhatsApp सूचना', $h, 'wa');
 }
 if ($p === 'bot') {
