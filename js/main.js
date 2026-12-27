@@ -170,6 +170,14 @@
     });
     return runs.filter(Boolean).map(function (r) { return DAY[r.from][L] + (r.to === r.from ? '' : T(' से ', ' to ') + DAY[r.to][L]) + ': ' + r.txt; });
   };
+  var MON = [['जनवरी', 'January'], ['फ़रवरी', 'February'], ['मार्च', 'March'], ['अप्रैल', 'April'], ['मई', 'May'], ['जून', 'June'], ['जुलाई', 'July'], ['अगस्त', 'August'], ['सितंबर', 'September'], ['अक्टूबर', 'October'], ['नवंबर', 'November'], ['दिसंबर', 'December']];
+  var dayName = function (d) { return +d.slice(8) + ' ' + MON[+d.slice(5, 7) - 1][L]; };
+  // [first day, last day] becomes "आज छुट्टी पर हैं, 30 दिसंबर तक"
+  var leave = function (l, now) {
+    if (l[0] <= now) return T('आज छुट्टी पर हैं', 'On leave today') + (l[1] > now ? T(', ' + dayName(l[1]) + ' तक', ', until ' + dayName(l[1])) : '');
+    if (l[0] === l[1]) return T(dayName(l[0]) + ' को छुट्टी पर रहेंगे', 'On leave on ' + dayName(l[0]));
+    return T(dayName(l[0]) + ' से ' + dayName(l[1]) + ' तक छुट्टी पर रहेंगे', 'On leave from ' + dayName(l[0]) + ' to ' + dayName(l[1]));
+  };
   var photo = function (f) { return api + 'photo.php?f=' + encodeURIComponent(f); };
   var put = function (name, fn) { $$('[data-live="' + name + '"]').forEach(fn); };
   var frame = function (arch, f, alt) { arch.replaceChildren(h('img', { src: photo(f), alt: alt, width: 800, height: 1000 })); };
@@ -210,19 +218,37 @@
     }
     if (d.message[L]) put('message', function (el) { $('blockquote', el).textContent = d.message[L]; $('.spec', el).textContent = d.messageBy[L]; el.hidden = false; });
 
+    // Home page: who is away today or within a week
+    var week1 = iso(plus(new Date(d.today + 'T12:00:00'), 7));
+    put('leaves', function (el) {
+      var first = function (li) { return ((d.doctors[li.dataset.away] || {}).leaves || [])[0]; };
+      $$('[data-away]', el).filter(function (li) { return first(li) && first(li)[0] <= week1; }).sort(function (a, b) { return first(a)[0] < first(b)[0] ? -1 : first(a)[0] > first(b)[0] ? 1 : 0; }).forEach(function (li) {
+        li.append(': ' + leave(first(li), d.today)); li.hidden = false; el.hidden = false; el.append(li);
+      });
+    });
+    // Appointment form: say it as soon as the doctor is chosen, before a date is picked
+    var pick = $('.form [name=doctor]');
+    if (pick) {
+      var away = h('div', { role: 'status' });
+      var tellAway = function () { away.replaceChildren.apply(away, ((d.doctors[pick.value] || {}).leaves || []).map(function (l) { return h('p', { class: 'off' }, leave(l, d.today)); })); };
+      pick.after(away); pick.addEventListener('change', tellAway); pick.form.elements.dept.addEventListener('change', function () { setTimeout(tellAway); }); tellAway();
+    }
+
     Object.keys(d.doctors).forEach(function (slug) {
       var x = d.doctors[slug], times = week(x.week);
-      var off = x.leaves.map(function (l) { return T('छुट्टी: ', 'On leave: ') + dmy(l[0]) + (l[1] === l[0] ? '' : T(' से ', ' to ') + dmy(l[1])); });
+      var off = x.leaves.map(function (l) { return h('p', { class: 'off' }, leave(l, d.today)); });
       $$('[data-doc="' + slug + '"]').forEach(function (c) {
         if (x.degree) { $('.deg', c).textContent = x.degree; $('.deg', c).hidden = false; }
-        if (times.length || off.length) $('.when span', c).replaceChildren.apply($('.when span', c), times.concat(off).map(function (r) { return h('span', { class: 'ln' }, r); }));
+        if (times.length) $('.when span', c).replaceChildren.apply($('.when span', c), times.map(function (r) { return h('span', { class: 'ln' }, r); }));
+        off.slice(0, 2).forEach(function (o) { $('.when', c).before(o.cloneNode(true)); });
         if (x.photo) frame($('.arch', c), x.photo, '');
       });
       var p = $('[data-profile="' + slug + '"]');
       if (!p) return;
       var row = $('.opd-row', p), add = function (n, v) { if (v) row.before(h('div', {}, [h('dt', {}, n), h('dd', {}, v)])); };
       add(T('डिग्री', 'Qualification'), x.degree); add(T('अनुभव', 'Experience'), x.exp[L]); add(T('रजिस्ट्रेशन नंबर', 'Registration no.'), x.reg);
-      if (times.length || off.length) $('dd', row).replaceChildren.apply($('dd', row), times.concat(off).map(function (r) { return h('span', { class: 'ln' }, r); }));
+      if (times.length) $('dd', row).replaceChildren.apply($('dd', row), times.map(function (r) { return h('span', { class: 'ln' }, r); }));
+      off.forEach(function (o) { $('.rows', p).before(o); });
       if (x.photo) { $('.profile-pic', p).classList.remove('none'); frame($('.arch', p), x.photo, $('h1', p).textContent); }
     });
   };
