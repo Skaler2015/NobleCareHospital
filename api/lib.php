@@ -208,12 +208,12 @@ function wa_values(array $a): array {
 }
 
 /** The address of this hospital's sending number at Meta. */
-function meta_url(string $end): string { return (getenv('NCH_META_URL') ?: 'https://graph.facebook.com') . '/v23.0/' . rawurlencode(setting('wa_phone_id')) . $end; }
+function meta_url(string $end, string $id = ''): string { return (getenv('NCH_META_URL') ?: 'https://graph.facebook.com') . '/v23.0/' . rawurlencode($id ?: setting('wa_phone_id')) . $end; }
 
 /** One JSON call to the WhatsApp service: [HTTP code, answer], or null when nothing came back. */
 function wa_post(string $url, array $head, array $body): ?array {
     $c = curl_init($url);
-    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_HTTPHEADER => [...$head, 'Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body ?: new stdClass, JSON_UNESCAPED_UNICODE), CURLOPT_HTTPHEADER => [...$head, 'Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
     $raw = curl_exec($c); $r = json_decode((string)$raw, true);
     return $raw === false ? null : [(int)curl_getinfo($c, CURLINFO_RESPONSE_CODE), is_array($r) ? $r : []];
 }

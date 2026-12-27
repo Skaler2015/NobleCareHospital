@@ -235,6 +235,15 @@ if ($do !== '') {
         set_setting('bot_mode', $mode); audit('WhatsApp बॉट: ' . BOT_MODES[$mode]);
         go('p=bot', $mode === '' ? 'बॉट बंद है।' : ($mode === 'test' ? "बॉट अब सिर्फ़ $test को जवाब देगा।" : 'बॉट सभी मरीज़ों के लिए चालू है।'));
     }
+    if ($do === 'botlink') {
+        $app = str('bot_app', 30); $acc = str('bot_account', 30);
+        if (!bot_ready()) go('p=bot', 'पहले "WhatsApp सूचना" पेज पर Meta का token और यहाँ App secret सेव करें।', true);
+        if (!preg_match('/^\d{8,20}$/', $app) || !preg_match('/^\d{8,20}$/', $acc)) go('p=bot', 'App ID और WhatsApp account ID में सिर्फ़ अंक होते हैं।', true);
+        if (!allow('bot-link', 20, 3600)) go('p=bot', 'बहुत बार कोशिश हो गई। एक घंटे बाद करें।', true);
+        set_setting('bot_app', $app); set_setting('bot_account', $acc);
+        $err = bot_link($app, $acc);
+        audit('Meta से जोड़ना ' . ($err === '' ? 'हो गया' : 'नहीं हुआ')); go('p=bot', $err === '' ? 'Meta से जुड़ गया। अब जाँच वाले फ़ोन से "Hi" भेजें।' : $err, $err !== '');
+    }
     if ($do === 'wareg') {
         $pin = str('pin', 10);
         if (setting('wa_mode') !== 'meta' || setting('wa_key') === '' || setting('wa_phone_id') === '') go('p=wa', 'पहले Meta का token और Phone number ID सेव करें।', true);
@@ -434,7 +443,8 @@ if ($p === 'bot') {
         . (setting('bot_note') !== '' ? '<p class="note"><span>आख़िरी मैसेज, ' . e(setting('bot_note')) . '</span></p>' : '')
         . '<p>मरीज़ अस्पताल के Meta वाले नंबर पर WhatsApp करके डॉक्टर, तारीख़ और समय चुनता है। बुकिंग "अपॉइंटमेंट" पेज पर आती है। बॉट इलाज की सलाह नहीं देता।</p>'
         . '<h2>1. सेटिंग</h2><form method="post" class="box">' . act('botset') . '<div class="f"><label for="bot_mode">बॉट</label><select id="bot_mode" name="bot_mode">' . options(BOT_MODES, $mode) . '</select></div>' . field('bot_test', 'जाँच वाला नंबर', bot_test(), 'जाँच के समय बॉट सिर्फ़ इसी को जवाब देगा।', 'tel', 'required inputmode="numeric" autocomplete="off"') . field('bot_secret', 'App secret', '', setting('bot_secret') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'Meta में App settings, फिर Basic पेज पर मिलता है। यह किसी को न बताएँ।', 'password', 'autocomplete="off"') . '<button class="btn main">सेव करें</button></form>'
-        . '<h2>2. Meta में भरने की जानकारी</h2><div class="box">' . field('cb', 'Callback URL', 'https://noblecarehospital.com/api/whatsapp.php', '', 'text', 'readonly') . field('vt', 'Verify token', bot_verify(), 'इसे सिर्फ़ Meta के Verify token वाले ख़ाने में डालें।', 'text', 'readonly') . '</div>'
+        . (bot_ready() ? '<h2>Meta से जोड़ें</h2><p>मैसेज यहाँ नहीं पहुँच रहे हों तो यह बटन दबाएँ। यह Meta में messages और Subscribe webhooks दोनों ख़ुद चालू करता है।</p><form method="post" class="box">' . act('botlink') . field('bot_app', 'App ID', setting('bot_app', BOT_APP), '', 'text', 'required inputmode="numeric" autocomplete="off"') . field('bot_account', 'WhatsApp account ID', setting('bot_account', BOT_ACCOUNT), 'दोनों पहले से भरे हैं, बदलने की ज़रूरत नहीं।', 'text', 'required inputmode="numeric" autocomplete="off"') . '<button class="btn main">Meta से जोड़ें</button></form>' : '')
+        . '<h2>2. Meta में भरने की जानकारी</h2><div class="box">' . field('cb', 'Callback URL', BOT_CALLBACK, '', 'text', 'readonly') . field('vt', 'Verify token', bot_verify(), 'इसे सिर्फ़ Meta के Verify token वाले ख़ाने में डालें।', 'text', 'readonly') . '</div>'
         . '<h2>3. चालू करने के कदम</h2><ol class="steps"><li><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta में अपना app</a> खोलें। App settings, फिर Basic पेज पर App secret के आगे Show दबाएँ, कॉपी करके ऊपर भरें, "जाँच" चुनें और सेव करें।</li><li>उसी Basic पेज पर Privacy policy URL में https://noblecarehospital.com/privacy.html भरें और सेव करें।</li><li>app के Step 2. Production setup पेज पर Configure Webhooks खोलें। ऊपर वाला Callback URL और Verify token डालकर Verify and save दबाएँ। फिर messages के आगे Subscribe चालू करें।</li><li>उसी पेज पर अपने नंबर के ऊपर वाला Subscribe webhooks चालू करें।</li><li>बाईं ओर Publish खोलकर app को publish करें। इसके बिना असली मैसेज बॉट तक नहीं आते।</li><li>जाँच वाले फ़ोन से अस्पताल के Meta वाले नंबर पर WhatsApp में "नमस्ते" भेजें और एक बुकिंग करके देखें। जाँच की बुकिंग की सूचना डॉक्टर को नहीं जाती। बाद में उसे "अपॉइंटमेंट" पेज से हटा दें।</li><li>सब ठीक लगे तो ऊपर "चालू" चुनकर सेव करें।</li></ol>';
     page('WhatsApp बॉट', $h, 'bot');
 }

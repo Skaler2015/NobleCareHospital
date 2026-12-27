@@ -5,6 +5,10 @@ declare(strict_types=1);
 if (!function_exists('db')) { http_response_code(404); exit; }
 
 const BOT_MODES = ['' => 'बंद', 'test' => 'जाँच: सिर्फ़ नीचे लिखे नंबर को जवाब दे', 'on' => 'चालू: सभी मरीज़ों को जवाब दे'];
+// The hospital's own ids at Meta. They are names, not keys; the panel can change them.
+const BOT_APP = '1707703597461540';
+const BOT_ACCOUNT = '1152582131138015';
+const BOT_CALLBACK = 'https://noblecarehospital.com/api/whatsapp.php';
 const MONTHS = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 
 function bot_ready(): bool { return setting('wa_mode') === 'meta' && setting('wa_key') !== '' && setting('wa_phone_id') !== '' && setting('bot_secret') !== '' && function_exists('curl_init'); }
@@ -17,6 +21,22 @@ function bot_verify(): string {
 
 /** What happened to the last message, for the panel. Only the last 4 digits of a number are kept. */
 function bot_note(string $what, string $from = ''): void { set_setting('bot_note', date('d-m-Y, g:i A') . ($from !== '' ? ', आख़िरी 4 अंक ' . substr($from, -4) . ' वाले नंबर से' : '') . ': ' . $what); }
+
+/**
+ * Tells Meta to bring patients' messages here: the app's webhook first, then the WhatsApp account.
+ * Pressing it again is harmless. Returns '' when both were accepted, otherwise the reason in Hindi.
+ */
+function bot_link(string $app, string $account): string {
+    // The app speaks for itself with "id|secret"; a wrong secret is refused here
+    $a = wa_post(meta_url('/subscriptions', $app), ["Authorization: Bearer $app|" . setting('bot_secret')], ['object' => 'whatsapp_business_account', 'callback_url' => BOT_CALLBACK, 'verify_token' => bot_verify(), 'fields' => 'messages']);
+    if (!$a) return 'Meta से जवाब नहीं मिला। थोड़ी देर बाद करें।';
+    if ($a[0] !== 200 || !($a[1]['success'] ?? false)) return 'पहला कदम (messages) नहीं हुआ। ' . (in_array((int)($a[1]['error']['code'] ?? 0), [1, 101, 190], true) ? 'App ID या App secret मेल नहीं खाया। Meta के Basic पेज से दोनों दोबारा कॉपी करें।' : str_replace(setting('bot_secret'), '***', wa_why(...$a)));
+    $a = wa_post(meta_url('/subscribed_apps', $account), ['Authorization: Bearer ' . setting('wa_key')], []);
+    if (!$a) return 'पहला कदम हो गया, दूसरे पर Meta से जवाब नहीं मिला। दोबारा दबाएँ।';
+    if ($a[0] === 200 && ($a[1]['success'] ?? false)) return '';
+    $code = (int)($a[1]['error']['code'] ?? 0);
+    return 'पहला कदम हो गया, दूसरा (Subscribe webhooks) नहीं हुआ। ' . ($code === 100 ? 'WhatsApp account ID ग़लत है या token को इस खाते की अनुमति नहीं है।' : ($code === 10 || ($code >= 200 && $code < 300) ? 'Token में whatsapp_business_management की अनुमति नहीं है।' : wa_why(...$a)));
+}
 
 // ---- sending ----
 function bot_send(string $to, array $msg): void {
