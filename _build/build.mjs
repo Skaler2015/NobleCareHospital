@@ -22,7 +22,7 @@ const assetVer = { css: ver('css/style.css'), js: ver('js/main.js') };
 const schemes = C.schemes.filter((s) => D.activeSchemes.includes(s.slug));
 const posts = [...C.posts, ...M.morePosts];
 // रोमन हिंदी में खोजने वालों के लिए
-const deptWords = { orthopaedics: 'haddi haddi rog ortho bone jod', 'gynaecology-obstetrics': 'mahila stri rog prasuti delivery pregnancy garbh gynae', 'general-surgery': 'operation surgery pathri hernia bawasir', cardiology: 'dil hriday heart bp', physiotherapy: 'physio kasrat lakwa', emergency: 'emergency ambulance accident durghatna', 'icu-operation-theatre': 'icu ot operation bharti', 'laboratory-xray': 'lab khoon janch test xray x-ray blood', pharmacy: 'dawa dawai medicine medical store pharmacy timing raat' };
+const deptWords = { orthopaedics: 'haddi haddi rog ortho bone jod', 'gynaecology-obstetrics': 'mahila stri rog prasuti delivery pregnancy garbh gynae', 'general-surgery': 'operation surgery pathri hernia bawasir', cardiology: 'dil hriday heart bp', physiotherapy: 'physio kasrat lakwa', emergency: 'emergency accident durghatna', 'icu-operation-theatre': 'icu ot operation bharti', 'laboratory-xray': 'lab khoon janch test xray x-ray blood', pharmacy: 'dawa dawai medicine medical store pharmacy timing raat' };
 const mapEmbed = `https://www.google.com/maps?q=${encodeURIComponent(H.mapQuery)}&output=embed`;
 const mapDir = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(H.mapQuery)}`;
 const WA = `https://wa.me/${H.whatsappNumber}`;
@@ -56,8 +56,7 @@ const scene = (() => {
 <path d="M162 406v-96q0-40 38-54q38 14 38 54v96z" fill="#0B5650"/><path d="M172 406v-92q0-32 28-44q28 12 28 44v92z" fill="#7CC7BF"/><path d="M200 270v136" stroke="#0B5650" stroke-width="4"/>
 ${rows}<path d="M34 316h108v8H34zM258 316h108v8H258z" fill="#D9F2EE"/>
 <path d="M0 406h400v94H0z" fill="#E7D9BC"/><path d="M0 440h400v60H0z" fill="#5E7F7C"/><path d="M14 470h52m34 0h52m34 0h52m34 0h52m34 0h52" stroke="#fff" stroke-width="4" opacity=".7"/>
-<path d="M22 406v-58" stroke="#7A5C3A" stroke-width="7"/><circle cx="20" cy="326" r="30" fill="#2F8F7F"/><circle cx="40" cy="342" r="20" fill="#3BA291"/>
-<g transform="translate(236 356)"><path d="M0 8q0-8 8-8h84v72H0z" fill="#fff"/><path d="M92 16h22q8 0 12 8l12 22v26H92z" fill="#fff"/><path d="M100 24h14l10 20h-24z" fill="#99D5CF"/><path d="M0 48h138v8H0z" fill="#DC2626"/><path d="M40 12h12v9h9v12h-9v9H40v-9h-9V21h9z" fill="#0F766E"/><rect x="98" y="8" width="14" height="8" rx="3" fill="#DC2626"/><circle cx="28" cy="74" r="14" fill="#23403D"/><circle cx="28" cy="74" r="5" fill="#fff"/><circle cx="112" cy="74" r="14" fill="#23403D"/><circle cx="112" cy="74" r="5" fill="#fff"/></g></svg>`;
+<path d="M22 406v-58" stroke="#7A5C3A" stroke-width="7"/><circle cx="20" cy="326" r="30" fill="#2F8F7F"/><circle cx="40" cy="342" r="20" fill="#3BA291"/></svg>`;
 })();
 
 // ---- UI strings ------------------------------------------------------------
@@ -137,7 +136,7 @@ function site(l) {
 <dl><div><dt>${icon('pin')}${T('पता', 'Address')}</dt><dd>${H.name}<br>${t(H.address)}<br><a class="btn line sm" href="${esc(mapDir)}" target="_blank" rel="noopener">${icon('nav')}${T('रास्ता देखें', 'Get directions')}</a></dd></div>
 <div><dt>${icon('phone')}${T('फ़ोन', 'Phone')}</dt><dd>${tel}</dd></div><div><dt>${icon('whatsapp')}WhatsApp</dt><dd>${waL}</dd></div>
 <div><dt>${icon('mail')}${T('ईमेल', 'Email')}</dt><dd><a href="mailto:${H.email}">${H.email}</a></dd></div>
-<div><dt>${icon('clock')}${T('समय', 'Hours')}</dt><dd>${T('इमरजेंसी और एम्बुलेंस: 24×7', 'Emergency and ambulance: 24×7')}<br>${T('फ़ार्मेसी', 'Pharmacy')}: ${t(C.departments.find((d) => d.slug === 'pharmacy').line)}<br><span data-live="opd">OPD: ${H.opd ? t(H.opd) : T('फ़ोन पर पूछें', 'please call')}</span></dd></div></dl></div></section>`;
+<div><dt>${icon('clock')}${T('समय', 'Hours')}</dt><dd>${T('इमरजेंसी: 24×7', 'Emergency: 24×7')}<br>${T('फ़ार्मेसी', 'Pharmacy')}: ${t(C.departments.find((d) => d.slug === 'pharmacy').line)}<br><span data-live="opd">OPD: ${H.opd ? t(H.opd) : T('फ़ोन पर पूछें', 'please call')}</span></dd></div></dl></div></section>`;
   const list = (items) => `<ul class="ticks">${items.map((i) => `<li>${icon('check')}<span>${fill(t(i))}</span></li>`).join('')}</ul>`;
   const rich = (body) => body.map(([k, v]) => k === 'h' ? `<h2>${esc(t(v))}</h2>` : k === 'p' ? `<p>${fill(t(v))}</p>` : `<ul>${v.map((i) => `<li>${fill(t(i))}</li>`).join('')}</ul>`).join('\n');
   const searchBox = (p, q = false) => `<form class="find" action="${rel(p, base + 'search.html')}" role="search"><label class="sr" for="q">${T('तकलीफ़, डॉक्टर या विभाग खोजें', 'Search a problem, doctor or department')}</label><input id="q" name="q" type="search" autocomplete="off" placeholder="${T('जैसे घुटने का दर्द, ghutna, पथरी', 'For example knee pain, stone, BP')}"><button class="btn main">${icon('search')}<span>${t(U.search)}</span></button></form>`;
@@ -164,7 +163,7 @@ ${o.noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="canonic
 <link rel="alternate" hreflang="en" href="${canon('en/' + file)}">
 <link rel="alternate" hreflang="x-default" href="${canon(file)}">
 <meta property="og:type" content="${o.article ? 'article' : 'website'}"><meta property="og:site_name" content="${H.name}"><meta property="og:locale" content="${T('hi_IN', 'en_IN')}">
-<meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${canon(p)}"><meta property="og:image" content="${H.site}/images/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${canon(p)}"><meta property="og:image" content="${H.site}/images/og.png?v=${ver('images/og.png')}"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0F766E">
 <link rel="icon" href="${rel(p, 'images/favicon.svg')}" type="image/svg+xml"><link rel="apple-touch-icon" href="${rel(p, 'images/apple-touch-icon.png')}"><link rel="manifest" href="${rel(p, 'manifest.webmanifest')}">
 <link rel="preload" href="${rel(p, T('fonts/mukta-devanagari-700-normal.woff2', 'fonts/mukta-latin-700-normal.woff2'))}" as="font" type="font/woff2" crossorigin>
@@ -196,7 +195,7 @@ ${o.body}
     const f = path.join(out, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html);
   };
 
-  const hospitalLd = { '@type': 'Hospital', '@id': `${H.site}/#hospital`, name: H.name, url: canon(base + 'index.html'), telephone: '+91-1572-271272', email: H.email, image: `${H.site}/images/og.png`, hasMap: mapDir,
+  const hospitalLd = { '@type': 'Hospital', '@id': `${H.site}/#hospital`, name: H.name, url: canon(base + 'index.html'), telephone: '+91-1572-271272', email: H.email, image: `${H.site}/images/og.png?v=${ver('images/og.png')}`, hasMap: mapDir,
     address: { '@type': 'PostalAddress', streetAddress: 'Bus Depot Tiraha', addressLocality: 'Sikar', addressRegion: 'Rajasthan', addressCountry: 'IN' },
     contactPoint: { '@type': 'ContactPoint', contactType: 'emergency', telephone: '+91-1572-271272', hoursAvailable: { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: '00:00', closes: '23:59' } },
     ...(H.established ? { foundingDate: String(H.established) } : {}) };
@@ -211,14 +210,14 @@ ${o.body}
     const pics = D.gallery.filter((g) => has('images/gallery/' + g.file));
     add('index.html', {
       title: T('Noble Care Hospital, सीकर | 24×7 इमरजेंसी, हड्डी, स्त्री, हृदय रोग और सर्जरी', 'Noble Care Hospital, Sikar | 24×7 Emergency, Orthopaedics, Gynaecology, Cardiology'),
-      desc: T(`बस डिपो तिराहा, सीकर। हड्डी रोग, स्त्री एवं प्रसूति रोग, जनरल सर्जरी, हृदय रोग और फ़िज़ियोथेरेपी। 24×7 इमरजेंसी और एम्बुलेंस। फ़ोन ${H.phone}`, `Bus Depot Tiraha, Sikar. Orthopaedics, gynaecology, general surgery, cardiology and physiotherapy. 24×7 emergency and ambulance. Phone ${H.phone}`),
+      desc: T(`बस डिपो तिराहा, सीकर। हड्डी रोग, स्त्री एवं प्रसूति रोग, जनरल सर्जरी, हृदय रोग और फ़िज़ियोथेरेपी। 24×7 इमरजेंसी। फ़ोन ${H.phone}`, `Bus Depot Tiraha, Sikar. Orthopaedics, gynaecology, general surgery, cardiology and physiotherapy. 24×7 emergency. Phone ${H.phone}`),
       ld: [hospitalLd, { '@type': 'WebSite', name: H.name, url: H.site + '/', inLanguage: ['hi', 'en'] }],
       body: `<section class="hero" id="top"><div class="wrap"><div class="hero-text"><p class="place">${icon('pin')}${t(H.address)}</p>
 <h1>${T('सीकर में आपके परिवार का भरोसेमंद अस्पताल', "Your family's trusted hospital in Sikar")}</h1>
 <p class="lead">${T('हड्डी रोग, स्त्री एवं प्रसूति रोग, जनरल सर्जरी, हृदय रोग और फ़िज़ियोथेरेपी, सब एक ही जगह।', 'Orthopaedics, obstetrics and gynaecology, general surgery, cardiology and physiotherapy, all in one place.')}</p>
 <div class="cta"><a class="btn main" href="#appointment">${icon('calendar')}${t(U.book)}</a><a class="btn line" href="${H.phoneLink}">${icon('phone')}${t(U.call)}</a><a class="btn line" href="${WA}">${icon('whatsapp')}WhatsApp</a></div></div>
 <figure class="hero-pic" data-live="hero">${arch(heroImg, t(D.heroAlt), scene, true)}${heroImg ? '' : `<figcaption>${T('प्रतीकात्मक चित्र', 'Illustration')}</figcaption>`}</figure></div></section>
-<div class="wrap"><ul class="trust"><li>${icon('ambulance', 'big')}<span><b>${T('24×7 इमरजेंसी', '24×7 emergency')}</b><small>${T('एम्बुलेंस और इमरजेंसी की दवा भी दिन-रात', 'Ambulance and emergency medicines, day and night')}</small></span></li><li>${icon('bed', 'big')}<span><b>${T('ICU और ऑपरेशन थिएटर', 'ICU and operation theatre')}</b><small>${T('लैब और डिजिटल X-Ray भी यहीं', 'Lab and digital X-ray on site')}</small></span></li><li>${icon('shield', 'big')}<span><b>${T('कैशलेस योजनाएँ', 'Cashless schemes')}</b><small><a href="#schemes" data-live="scheme-names">${schemes.length ? schemes.map((s) => t(s.name)).join(', ') : T('अपनी योजना की मान्यता पूछें', 'Ask if yours is accepted')}</a></small></span></li></ul>
+<div class="wrap"><ul class="trust"><li>${icon('siren', 'big')}<span><b>${T('24×7 इमरजेंसी', '24×7 emergency')}</b><small>${T('इमरजेंसी की दवा भी दिन-रात', 'Emergency medicines too, day and night')}</small></span></li><li>${icon('bed', 'big')}<span><b>${T('ICU और ऑपरेशन थिएटर', 'ICU and operation theatre')}</b><small>${T('लैब और डिजिटल X-Ray भी यहीं', 'Lab and digital X-ray on site')}</small></span></li><li>${icon('shield', 'big')}<span><b>${T('कैशलेस योजनाएँ', 'Cashless schemes')}</b><small><a href="#schemes" data-live="scheme-names">${schemes.length ? schemes.map((s) => t(s.name)).join(', ') : T('अपनी योजना की मान्यता पूछें', 'Ask if yours is accepted')}</a></small></span></li></ul>
 <ul class="facts" data-live="facts"${facts.length ? '' : ' hidden'}>${facts.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>
 <a class="news" data-live="news" href="notices.html" hidden>${icon('bell')}<span></span>${icon('arrow')}</a></div>
 <section class="wrap sec" id="departments">${head(T('आपको किस तकलीफ़ के लिए दिखाना है?', 'What do you need help with?'), T('विभाग चुनें और जानें कि कब दिखाना चाहिए और साथ क्या लाना है।', 'Choose a department to see when to visit and what to bring.'))}${searchBox(p)}<ul class="depts">${C.departments.map((d) => deptRow(p, d)).join('')}</ul>
@@ -299,7 +298,7 @@ ${booking(p, { dep: d.dept, doc: d.slug, title: T(`${t(d.name)} से मिल
     body: `${pageTop(base + 'blog.html', [[t(U.blog)]], T('सेहत के लेख', 'Health articles'), T('आसान भाषा में, पूरे परिवार के लिए।', 'In simple words, for the whole family.'))}<section class="wrap sec"><div class="cards">${posts.map((b) => postCard(base + 'blog.html', b)).join('')}</div></section>` });
   for (const b of posts) {
     const file = `blog/${b.slug}.html`, p = base + file, trail = [[t(U.blog), 'blog.html'], [t(b.title)]], dp = b.dept && dept(b.dept);
-    add(file, { article: true, title: `${t(b.title)} | Noble Care Hospital`, desc: t(b.desc), ld: [crumbLd(trail, p), { '@type': 'Article', headline: t(b.title), description: t(b.desc), inLanguage: T('hi', 'en'), mainEntityOfPage: canon(p), image: `${H.site}/images/og.png`, author: { '@type': 'Organization', name: H.name }, publisher: { '@type': 'Organization', name: H.name } }],
+    add(file, { article: true, title: `${t(b.title)} | Noble Care Hospital`, desc: t(b.desc), ld: [crumbLd(trail, p), { '@type': 'Article', headline: t(b.title), description: t(b.desc), inLanguage: T('hi', 'en'), mainEntityOfPage: canon(p), image: `${H.site}/images/og.png?v=${ver('images/og.png')}`, author: { '@type': 'Organization', name: H.name }, publisher: { '@type': 'Organization', name: H.name } }],
       body: `${pageTop(p, trail, t(b.title), t(b.desc))}<article class="wrap prose">${rich(b.body)}
 <p class="note">${icon('steth')}<span><b>${T('यह सामान्य जानकारी है', 'This is general information')}</b>${T('अपनी सेहत के लिए डॉक्टर से मिलकर सलाह लें।', 'Please see a doctor for advice about your own health.')}${dp ? ` <a href="${rel(p, `${base}departments/${dp.slug}.html`)}">${T(`${t(dp.name)} विभाग देखें`, `See the ${t(dp.name)} department`)}</a>` : ''}</span></p>${cta3(p, false)}</article>` });
   }
@@ -351,7 +350,7 @@ ${booking(p, { dep: d.dept, doc: d.slug, title: T(`${t(d.name)} से मिल
   {
     const p = base + 'about.html';
     add('about.html', { title: T('अस्पताल का परिचय | Noble Care Hospital, सीकर', 'About Noble Care Hospital, Sikar'), desc: T('बस डिपो तिराहा, सीकर का Noble Care Hospital: विभाग, सुविधाएँ और डॉक्टर।', 'Noble Care Hospital at Bus Depot Tiraha, Sikar: departments, facilities and doctors.'), ld: [hospitalLd, crumbLd([[t(U.about), 'about.html']])],
-      body: `${pageTop(p, [[t(U.about)]], t(U.about), T('Noble Care Hospital सीकर में बस डिपो तिराहा पर है। यहाँ पाँच विभागों के डॉक्टर मिलते हैं, और इमरजेंसी और एम्बुलेंस दिन-रात चालू रहती हैं।', 'Noble Care Hospital is at Bus Depot Tiraha in Sikar. Doctors from five departments see patients here, and the emergency department and ambulance run day and night.'), cta3(p, false))}
+      body: `${pageTop(p, [[t(U.about)]], t(U.about), T('Noble Care Hospital सीकर में बस डिपो तिराहा पर है। यहाँ पाँच विभागों के डॉक्टर मिलते हैं, और इमरजेंसी दिन-रात चालू रहती है।', 'Noble Care Hospital is at Bus Depot Tiraha in Sikar. Doctors from five departments see patients here, and the emergency department is open day and night.'), cta3(p, false))}
 <div class="wrap"><ul class="facts" data-live="facts" hidden></ul></div>
 <section class="wrap prose" data-live="message" hidden><h2>${T('निदेशक का संदेश', "Director's message")}</h2><blockquote></blockquote><p class="spec"></p></section>
 <section class="wrap sec two"><div><h2>${t(U.depts)}</h2><ul class="ticks">${C.departments.slice(0, 5).map((d) => `<li>${icon('check')}<a href="${rel(p, `${base}departments/${d.slug}.html`)}">${t(d.name)}</a></li>`).join('')}</ul></div><div><h2>${T('सुविधाएँ', 'Facilities')}</h2><ul class="ticks">${C.departments.slice(5).map((d) => `<li>${icon('check')}<a href="${rel(p, `${base}departments/${d.slug}.html`)}">${t(d.name)}</a></li>`).join('')}</ul></div></section>

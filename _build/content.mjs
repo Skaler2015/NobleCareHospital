@@ -92,8 +92,8 @@ export const departments = [
     bring: ['डॉक्टर का पर्चा, ऑपरेशन या डिस्चार्ज के काग़ज़ और X-Ray', "The doctor's prescription, surgery or discharge papers and X-rays"],
   },
   {
-    slug: 'emergency', icon: 'ambulance', emergency: true,
-    name: ['24×7 इमरजेंसी और एम्बुलेंस', '24×7 Emergency & Ambulance'],
+    slug: 'emergency', icon: 'siren', emergency: true,
+    name: ['24×7 इमरजेंसी', '24×7 Emergency'],
     line: ['दिन हो या रात, छुट्टी हो या त्योहार', 'Day or night, holidays included'],
     intro: ['इमरजेंसी में अपॉइंटमेंट की ज़रूरत नहीं है। पहले 01572-271272 पर कॉल करें, मरीज़ की हालत और अपनी जगह बताएँ, फिर निकलें।',
       'You do not need an appointment in an emergency. Call 01572-271272 first, describe the patient and your location, then set out.'],
@@ -104,8 +104,8 @@ export const departments = [
       ['ज़हर, साँप या बिच्छू का काटना', 'Poisoning, or a snake or scorpion bite'],
       ['गर्भावस्था में खून आना या तेज़ दर्द', 'Bleeding or severe pain in pregnancy'],
     ],
-    urgent: ['एम्बुलेंस आने तक: मरीज़ को अकेला न छोड़ें। बेहोश मरीज़ को पानी या खाना न दें। खून बह रहा हो तो साफ़ कपड़े से दबाकर रखें।',
-      'Until the ambulance arrives: do not leave the patient alone. Give nothing to eat or drink to someone unconscious. Press firmly on bleeding with a clean cloth.'],
+    urgent: ['अस्पताल पहुँचने तक: मरीज़ को अकेला न छोड़ें। बेहोश मरीज़ को पानी या खाना न दें। खून बह रहा हो तो साफ़ कपड़े से दबाकर रखें।',
+      'Until you reach the hospital: do not leave the patient alone. Give nothing to eat or drink to someone unconscious. Press firmly on bleeding with a clean cloth.'],
     bring: ['मरीज़ की चल रही दवाएँ, पुराने पर्चे और पहचान पत्र। न मिलें तो इनके लिए रुकें नहीं', "The patient's medicines, old prescriptions and ID. Do not delay if you cannot find them"],
   },
   {
@@ -204,7 +204,7 @@ export const checkups = [
 export const faqs = [
   { title: ['पता और समय', 'Location and hours'], items: [
     [['अस्पताल कहाँ है?', 'Where is the hospital?'], ['Noble Care Hospital सीकर में बस डिपो तिराहा पर है। संपर्क पेज पर नक्शा और रास्ता देखने का बटन है।', 'Noble Care Hospital is at Bus Depot Tiraha, Sikar. The contact page has a map and a directions button.']],
-    [['क्या इमरजेंसी 24 घंटे खुली है?', 'Is the emergency department open 24 hours?'], ['हाँ, इमरजेंसी और एम्बुलेंस हफ़्ते के सातों दिन, 24 घंटे चालू हैं। इमरजेंसी के मरीज़ों के लिए फ़ार्मेसी भी 24×7 खुली है।', 'Yes. Emergency and ambulance run 24 hours a day, seven days a week. The pharmacy is also open 24×7 for emergency patients.']],
+    [['क्या इमरजेंसी 24 घंटे खुली है?', 'Is the emergency department open 24 hours?'], ['हाँ, इमरजेंसी हफ़्ते के सातों दिन, 24 घंटे चालू है। इमरजेंसी के मरीज़ों के लिए फ़ार्मेसी भी 24×7 खुली है।', 'Yes. The emergency department is open 24 hours a day, seven days a week. The pharmacy is also open 24×7 for emergency patients.']],
     [['OPD का समय क्या है?', 'What are the OPD hours?'], '{opd}'],
     [['फ़ोन और WhatsApp नंबर क्या हैं?', 'What are the phone and WhatsApp numbers?'], ['फ़ोन {tel} और WhatsApp {wa}। इमरजेंसी में हमेशा फ़ोन करें, WhatsApp नहीं।', 'Phone {tel} and WhatsApp {wa}. In an emergency always call, do not send a WhatsApp message.']],
     [['फ़ार्मेसी कब खुली रहती है? क्या रात में दवा मिलेगी?', 'When is the pharmacy open? Can I get medicines at night?'], [`OPD के मरीज़ों के लिए फ़ार्मेसी ${phHi} खुली रहती है। इमरजेंसी के मरीज़ों को दवा 24×7 मिलती है, रात में भी।`, `For OPD patients the pharmacy is open ${phEn}. Emergency patients can get medicines 24×7, including at night.`]],
@@ -231,7 +231,6 @@ export const faqs = [
   { title: ['सुविधाएँ और जाँच', 'Facilities and tests'], items: [
     [['क्या अस्पताल में ICU और ऑपरेशन थिएटर है?', 'Does the hospital have an ICU and operation theatre?'], ['हाँ, दोनों अस्पताल के अंदर हैं।', 'Yes, both are inside the hospital.']],
     [['क्या X-Ray और खून की जाँच यहीं होती है?', 'Are X-rays and blood tests done here?'], ['हाँ, लैब और डिजिटल X-Ray अस्पताल में हैं। किसी ख़ास जाँच के लिए पहले {tel} पर पूछ लें।', 'Yes, there is a laboratory and digital X-ray in the hospital. For a specific test, check on {tel} first.']],
-    [['एम्बुलेंस कैसे बुलाएँ?', 'How do I call an ambulance?'], ['{tel} पर कॉल करें। मरीज़ की हालत, पूरा पता और पास की कोई पहचान बताएँ, और अपना फ़ोन चालू रखें।', "Call {tel}. Describe the patient's condition, the full address and a landmark, and keep your phone on."]],
     [['जाँच के लिए खाली पेट आना है?', 'Do I need to fast before a test?'], ['यह जाँच पर निर्भर है। खाली पेट वाली शुगर में आमतौर पर 8 घंटे कुछ नहीं खाते, सादा पानी पी सकते हैं। बाकी के लिए पहले पूछ लें।', 'It depends on the test. For fasting sugar you usually eat nothing for 8 hours, though plain water is fine. Ask first for other tests.']],
     [['क्या हेल्थ पैकेज मिलते हैं?', 'Are health check-up packages available?'], ['मौजूदा पैकेज और क़ीमत {tel} पर पूछें। किस उम्र में कौन-सी जाँच पर बात करनी चाहिए, यह हेल्थ पैकेज पेज पर है।', 'Ask about current packages and prices on {tel}. The health packages page explains which tests to discuss at each age.']],
   ] },
@@ -243,7 +242,7 @@ export const faqs = [
   ] },
   { title: ['इमरजेंसी में क्या करें', 'What to do in an emergency'], items: [
     [['सीने में तेज़ दर्द हो तो क्या करें?', 'What should I do about severe chest pain?'], ['मरीज़ को बैठाएँ, चलने न दें, और तुरंत {tel} पर कॉल करें। मरीज़ ख़ुद गाड़ी न चलाए।', 'Seat the patient, do not let them walk, and call {tel} at once. The patient must not drive.']],
-    [['हड्डी टूटने का शक हो तो क्या करें?', 'What should I do if a bone may be broken?'], ['अंग को उसी हालत में सहारा दें, सीधा करने या मालिश करने की कोशिश न करें। गर्दन या पीठ में चोट हो तो मरीज़ को न हिलाएँ और एम्बुलेंस बुलाएँ।', 'Support the limb as it is. Do not try to straighten or massage it. If the neck or back is injured, do not move the patient and call an ambulance.']],
+    [['हड्डी टूटने का शक हो तो क्या करें?', 'What should I do if a bone may be broken?'], ['अंग को उसी हालत में सहारा दें, सीधा करने या मालिश करने की कोशिश न करें। गर्दन या पीठ में चोट हो तो मरीज़ को न हिलाएँ और सरकारी एम्बुलेंस 108 को कॉल करें।', 'Support the limb as it is. Do not try to straighten or massage it. If the neck or back is injured, do not move the patient and call the government ambulance on 108.']],
     [['लकवे के लक्षण कैसे पहचानें?', 'How do I recognise a stroke?'], ['चेहरा एक तरफ़ लटकना, एक हाथ न उठना, बोली लड़खड़ाना। इनमें से एक भी दिखे तो समय देखें और तुरंत कॉल करें।', 'A face drooping on one side, one arm that will not lift, slurred speech. If you see even one, note the time and call immediately.']],
     [['साँप काट ले तो क्या करें?', 'What should I do after a snake bite?'], ['मरीज़ को शांत रखें और अंग को हिलने न दें। काटें, चूसें या कसकर बाँधें नहीं। झाड़-फूँक में समय न गँवाएँ, तुरंत कॉल करके अस्पताल पहुँचें।', 'Keep the patient calm and the limb still. Do not cut, suck or tie it tightly. Do not lose time on home remedies. Call and get to a hospital at once.']],
   ] },
