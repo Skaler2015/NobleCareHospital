@@ -156,7 +156,7 @@ function bot_handle(array $m): void {
     elseif ($type === 'text') $text = mb_substr(trim((string)($m['text']['body'] ?? '')), 0, 500);
     elseif ($type === 'button') $text = (string)($m['button']['text'] ?? '');
     $n = bot_norm($text);
-    $hello = (bool)preg_match('/^(hi+|hello|hey|menu|start|0|मेनू|मेन्यू|नमस्ते|नमस्कार|राम राम( सा)?|namaste|हेलो|हैलो)[\s.!।]*$/u', $n);
+    $hello = (bool)preg_match('/^[^\p{L}\p{N}]*(h+i+|hy+|he+y+|hel+o+|hlo+|menu|start|0|good (morning|afternoon|evening|night)|gm|namaste|namaskar|ram ram|jai shri ram|मेनू|मेन्यू|नमस्ते|नमस्कार|प्रणाम|राम राम|जय श्री राम|हाय|हेलो|हैलो|गुड (मॉर्निंग|इवनिंग))([^\p{L}\p{N}]+(sir|ji|mam|maam|madam|doctor|dr|bhai|sa|there|सर|जी|मैडम|मैम|डॉक्टर|साहब|भाई|सा))*[^\p{L}\p{N}]*$/u', $n);
 
     // A doctor or the reception answering "ok" to a notice is not a patient
     if ($mode === 'on' && $tap === '' && $step === '' && !$hello && ($phone === hospital_wa() || q('SELECT 1 FROM doctors WHERE wa=?', [$phone])->fetchColumn())) return;
