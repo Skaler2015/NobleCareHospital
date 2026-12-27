@@ -22,6 +22,7 @@
 
 - OPD, योजनाएँ, फ़ोटो, पैकेज, सूचना और रिव्यू पैनल से बदलते हैं। उसके लिए build या push नहीं चाहिए।
 - सारा डेटा `public_html` के बराबर वाले `nch-data` फ़ोल्डर में रहता है: `hospital.sqlite` और `photos/`। नया deploy इसे नहीं छूता। **बैकअप इसी फ़ोल्डर का लें।**
+- नई बुकिंग पर डॉक्टर को WhatsApp: पैनल में "डॉक्टर को WhatsApp"। नंबर, सेवा (AiSensy या Meta) और key वहीं भरते हैं, इस repo में कभी नहीं।
 - पासवर्ड भूल जाएँ तो `nch-data/setup-code.txt` बनाकर उसमें कम से कम 8 अक्षर का कोड लिखें और `/admin/` खोलें।
 - `api/content.json` अपने आप बनती है। `health.mjs` में बीमारियाँ, लेख और इमरजेंसी गाइड हैं।
 - छापने के लिए: `print/qr-poster.pdf` और `print/emergency-guide.pdf`

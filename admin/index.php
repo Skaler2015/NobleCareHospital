@@ -30,7 +30,7 @@ function page(string $title, string $body, string $cur = ''): never {
     echo '<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . ' | Noble Care पैनल</title><link rel="icon" href="../images/favicon.svg"><link rel="stylesheet" href="' . $css('../css/style.css') . '"><link rel="stylesheet" href="' . $css('admin.css') . '"></head><body class="panel">';
     if ($me) {
         $nav = ['appts' => 'अपॉइंटमेंट', 'leaves' => 'डॉक्टर की छुट्टी'];
-        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
+        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'wa' => 'डॉक्टर को WhatsApp', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
         echo '<header class="ptop"><b>Noble Care पैनल</b><nav aria-label="पैनल">';
         foreach ($nav as $k => $n) echo '<a href="./?p=' . $k . '"' . ($k === $cur ? ' aria-current="page"' : '') . '>' . $n . '</a>';
         echo '</nav><div class="pme"><a href="./?p=me"' . ($cur === 'me' ? ' aria-current="page"' : '') . '>' . e($me['name']) . '</a><form method="post">' . act('logout') . '<button class="link">बाहर निकलें</button></form></div></header>';
@@ -141,12 +141,20 @@ if ($do !== '') {
         $back = 'p=appts&' . http_build_query(['v' => str('v', 10), 'd' => str('d', 10), 'doc' => str('doc', 60), 'q' => str('q', 60)]);
         if (!$a || !isset(STATUSES[$s])) go($back);
         q('UPDATE appts SET status=? WHERE id=?', [$s, $id]);
-        audit($a['ref'] . ': ' . STATUSES[$s]); go($back, $a['name'] . ': ' . STATUSES[$s] . ($s === 'confirmed' ? '। अब WhatsApp बटन से मरीज़ को बता दें।' : ''));
+        audit($a['ref'] . ': ' . STATUSES[$s]); go($back, $a['name'] . ': ' . STATUSES[$s] . ($s === 'confirmed' ? '। अब "मरीज़ को WhatsApp" बटन से मरीज़ को बता दें।' : ''));
+    }
+    if ($do === 'wa') {
+        $a = q('SELECT * FROM appts WHERE id=?', [$id])->fetch();
+        $back = 'p=appts&' . http_build_query(['v' => str('v', 10), 'd' => str('d', 10), 'doc' => str('doc', 60), 'q' => str('q', 60)]);
+        if (!$a || $a['status'] === 'cancelled') go($back);
+        $err = wa_doctor($a); audit($a['ref'] . ': डॉक्टर को WhatsApp ' . ($err === '' ? 'भेजा' : 'नहीं गया'));
+        go($back, $err === '' ? 'डॉक्टर को WhatsApp भेज दिया।' : 'मैसेज नहीं गया। ' . $err, $err !== '');
     }
     if ($do === 'move') {
         $a = q('SELECT * FROM appts WHERE id=?', [$id])->fetch(); $d = str('date', 10); $t = str('slot', 5); $doc = str('doctor', 60);
         if (!$a || !is_date($d) || ($t !== '' && !is_time($t)) || ($doc !== '' && !doctor($doc))) go('p=edit&id=' . $id, 'तारीख़ और समय ठीक से भरें।', true);
-        q('UPDATE appts SET date=?, slot=?, doctor=?, dept=? WHERE id=?', [$d, $t, $doc, $doc ? doctor($doc)['dept'] : $a['dept'], $id]);
+        // A changed booking has not been told to the doctor yet
+        q("UPDATE appts SET date=?, slot=?, doctor=?, dept=?, wa_state='', wa_at='', wa_err='' WHERE id=?", [$d, $t, $doc, $doc ? doctor($doc)['dept'] : $a['dept'], $id]);
         audit($a['ref'] . ' बदला: ' . dmy($d) . ' ' . $t); go('p=edit&id=' . $id, 'बदल दिया गया।');
     }
     if ($do === 'add') {
@@ -192,6 +200,33 @@ if ($do !== '') {
         $new = str('remove') === '1' ? '' : take_photo('photo', 'p=doctor&slug=' . $slug);
         q('INSERT INTO doctors(slug,photo) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET photo=excluded.photo', [$slug, $new]);
         drop_photo($old); audit('डॉक्टर की फ़ोटो: ' . $slug); go('p=doctor&slug=' . $slug, 'फ़ोटो सेव हो गई।');
+    }
+    if ($do === 'wadocs') {
+        $new = [];
+        foreach (content()['doctors'] as $d) {
+            $v = str('wa_' . $d['slug'], 30); $new[$d['slug']] = mobile($v);
+            if ($v !== '' && $new[$d['slug']] === '') go('p=wa', $d['name'][0] . ' का नंबर 10 अंकों का मोबाइल नंबर होना चाहिए।', true);
+        }
+        db()->beginTransaction();
+        foreach ($new as $k => $v) q('INSERT INTO doctors(slug,wa) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET wa=excluded.wa', [$k, $v]);
+        db()->commit(); audit('डॉक्टरों के WhatsApp नंबर बदले'); go('p=wa', 'नंबर सेव हो गए।');
+    }
+    if ($do === 'waset') {
+        $mode = str('wa_mode', 10); $key = preg_replace('/\s+/', '', str('wa_key', 2000)); $pid = str('wa_phone_id', 30); $tpl = str('wa_template', 120);
+        if (!isset(WA_MODES[$mode]) || ($pid !== '' && !ctype_digit($pid))) go('p=wa', 'Phone number ID में सिर्फ़ अंक होते हैं।', true);
+        // A key belongs to one service: never send it to the other
+        $keep = $mode === setting('wa_mode') ? setting('wa_key') : '';
+        db()->beginTransaction();
+        foreach (['wa_mode' => $mode, 'wa_key' => $mode === '' ? '' : ($key ?: $keep), 'wa_phone_id' => $pid, 'wa_template' => $tpl] as $k => $v) set_setting($k, $v);
+        db()->commit(); audit('WhatsApp सेवा: ' . WA_MODES[$mode]);
+        go('p=wa', $mode === '' ? 'अपने आप मैसेज बंद है।' : (wa_on() ? 'सेव हो गया। अब नीचे से एक जाँच मैसेज भेजें।' : 'सेव हो गया, पर अभी अधूरा है। सारे ख़ाने भरें।'), $mode !== '' && !wa_on());
+    }
+    if ($do === 'watest') {
+        $to = mobile(str('to', 30));
+        if (!wa_on() || $to === '') go('p=wa', 'पहले सेवा की जानकारी सेव करें और 10 अंकों का मोबाइल नंबर लिखें।', true);
+        if (!allow('wa-test', 10, 3600)) go('p=wa', 'एक घंटे में 10 जाँच मैसेज ही जा सकते हैं।', true);
+        $err = wa_send($to, ['डॉक्टर साहब', 'जाँच मैसेज', date('d-m-Y'), date('g:i A'), '0000000000', 'NC-TEST']);
+        audit('WhatsApp जाँच मैसेज ' . ($err === '' ? 'भेजा' : 'नहीं गया')); go('p=wa', $err === '' ? "WhatsApp सेवा ने मैसेज ले लिया। देखें कि $to पर पहुँचा या नहीं।" : 'मैसेज नहीं गया। ' . $err, $err !== '');
     }
     if ($do === 'item') {
         $type = str('type', 10); $until = str('until', 10); $extra = str('extra', 60);
@@ -264,6 +299,12 @@ function wa_text(array $a): string {
     return implode("\n", $lines);
 }
 
+/** Text for the button that opens WhatsApp with a message to the doctor. */
+function wa_doctor_text(array $a): string {
+    [$doc, $name, $date, $time, $phone, $ref] = wa_values($a);
+    return "नमस्ते $doc,\n" . ($a['status'] === 'cancelled' ? 'यह अपॉइंटमेंट रद्द हो गया है।' : 'Noble Care Hospital, सीकर में आपके लिए अपॉइंटमेंट है।') . "\nमरीज़: $name\nतारीख़: $date\nसमय: $time\nमरीज़ का फ़ोन: $phone\nबुकिंग नंबर: $ref";
+}
+
 if ($p === 'appts' || $p === 'csv') {
     $v = in_array($get('v'), ['new', 'day', 'next', 'all'], true) ? $get('v') : 'new';
     $d = is_date($get('d')) ? $get('d') : date('Y-m-d'); $doc = doctor($get('doc')) ? $get('doc') : ''; $s = trim($get('q'));
@@ -285,12 +326,18 @@ if ($p === 'appts' || $p === 'csv') {
     if (!booking_on() && $owner) $h .= '<p class="note em"><span>वेबसाइट से बुकिंग अभी बंद है, मरीज़ का फ़ॉर्म WhatsApp पर जाता है। <a href="./?p=settings">अस्पताल की जानकारी</a> में जाकर चालू करें।</span></p>';
     $h .= '<form class="filter"><input type="hidden" name="p" value="appts"><input type="hidden" name="v" value="day"><label>तारीख़ <input type="date" name="d" value="' . e($d) . '"></label><label>डॉक्टर <select name="doc">' . doctor_options($doc, 'सभी') . '</select></label><label>खोजें <input name="q" value="' . e($s) . '" placeholder="नाम, मोबाइल या नंबर"></label><button class="btn line sm">देखें</button></form>';
     if (!$rows) $h .= '<p class="empty">यहाँ कोई अपॉइंटमेंट नहीं है।</p>';
+    $auto = wa_on(); $nums = q("SELECT slug, wa FROM doctors WHERE wa<>''")->fetchAll(PDO::FETCH_KEY_PAIR);
     foreach ($rows as $a) {
         $keep = '<input type="hidden" name="id" value="' . $a['id'] . '">'; foreach (['v' => $v, 'd' => $d, 'doc' => $doc, 'q' => $s] as $k => $x) $keep .= '<input type="hidden" name="' . $k . '" value="' . e($x) . '">';
         $btn = fn(string $st, string $label, string $c = 'line') => '<form method="post">' . act('status') . $keep . '<input type="hidden" name="status" value="' . $st . '"><button class="btn sm ' . $c . '">' . $label . '</button></form>';
-        $h .= '<article class="appt s-' . $a['status'] . '"><div><h2>' . e($a['name']) . ' <span class="tag">' . STATUSES[$a['status']] . '</span></h2><p><b>' . ($a['date'] ? dmy($a['date']) : 'तारीख़ तय नहीं') . ($a['slot'] ? ', ' . date('g:i A', strtotime($a['slot'])) : '') . '</b> · ' . e(doctor($a['doctor'])['name'][0] ?? 'कोई भी डॉक्टर') . ($a['dept'] ? ' · ' . e(dept_name($a['dept'])) : '') . '</p>' . ($a['note'] ? '<p>' . nl2br(e($a['note'])) . '</p>' : '') . '<p class="dim"><a href="tel:+91' . e($a['phone']) . '">' . e($a['phone']) . '</a> · ' . e($a['ref']) . ' · भेजा ' . date('d-m, g:i A', strtotime($a['created'])) . '</p></div><div class="acts">'
+        $wn = $nums[$a['doctor']] ?? ''; $live = in_array($a['status'], ['new', 'confirmed'], true); $wa = ''; $told = '';
+        if ($a['wa_state'] === 'sent') $told = '<p class="dim">डॉक्टर को WhatsApp भेजा ' . date('d-m, g:i A', strtotime($a['wa_at'])) . '</p>';
+        elseif ($a['wa_state'] === 'failed' && $live) $told = '<p class="bad">डॉक्टर को WhatsApp नहीं गया। ' . e($a['wa_err']) . '</p>';
+        if ($wn && $live && $auto && $a['wa_state'] !== 'sent') $wa = '<form method="post">' . act('wa') . $keep . '<button class="btn line sm">डॉक्टर को भेजें</button></form>';
+        if ($wn && (($live && !$auto) || ($live && $a['wa_state'] === 'failed') || $a['status'] === 'cancelled')) $wa .= '<a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/91' . e($wn) . '?text=' . rawurlencode(wa_doctor_text($a)) . '">' . ($auto && $live ? 'अपने WhatsApp से भेजें' : 'डॉक्टर को भेजें') . '</a>';
+        $h .= '<article class="appt s-' . $a['status'] . '"><div><h2>' . e($a['name']) . ' <span class="tag">' . STATUSES[$a['status']] . '</span></h2><p><b>' . ($a['date'] ? dmy($a['date']) : 'तारीख़ तय नहीं') . ($a['slot'] ? ', ' . date('g:i A', strtotime($a['slot'])) : '') . '</b> · ' . e(doctor($a['doctor'])['name'][0] ?? 'कोई भी डॉक्टर') . ($a['dept'] ? ' · ' . e(dept_name($a['dept'])) : '') . '</p>' . ($a['note'] ? '<p>' . nl2br(e($a['note'])) . '</p>' : '') . '<p class="dim"><a href="tel:+91' . e($a['phone']) . '">' . e($a['phone']) . '</a> · ' . e($a['ref']) . ' · भेजा ' . date('d-m, g:i A', strtotime($a['created'])) . '</p>' . $told . '</div><div class="acts">'
             . ($a['status'] === 'new' ? $btn('confirmed', 'पक्का करें', 'main') : '') . ($a['status'] === 'confirmed' ? $btn('done', 'दिखा दिया', 'main') . $btn('noshow', 'नहीं आए') : '')
-            . '<a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/91' . e($a['phone']) . '?text=' . rawurlencode(wa_text($a)) . '">WhatsApp</a>'
+            . '<a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/91' . e($a['phone']) . '?text=' . rawurlencode(wa_text($a)) . '">मरीज़ को WhatsApp</a>' . $wa
             . (in_array($a['status'], ['new', 'confirmed'], true) ? $btn('cancelled', 'रद्द करें') : '') . '<a class="btn line sm" href="./?p=edit&amp;id=' . $a['id'] . '">बदलें</a></div></article>';
     }
     if ($rows) $h .= '<p><a href="./?' . e(http_build_query(['p' => 'csv', 'v' => $v, 'd' => $d, 'doc' => $doc, 'q' => $s])) . '">यह सूची Excel के लिए डाउनलोड करें</a></p>';
@@ -342,6 +389,16 @@ if ($p === 'photos') {
     $h = '<p>मरीज़ का चेहरा दिखे तो उनकी लिखित अनुमति के बिना फ़ोटो न लगाएँ।</p><form method="post" enctype="multipart/form-data" class="box">' . act('photo') . '<div class="f"><label for="kind">कहाँ दिखे</label><select id="kind" name="kind"><option value="gallery">गैलरी में</option><option value="hero">वेबसाइट की पहली स्क्रीन पर (अस्पताल की इमारत)</option></select></div>' . field('photo', 'फ़ोटो', '', '', 'file', 'accept="image/jpeg,image/png,image/webp" required') . field('cap_hi', 'नाम (हिंदी)', '', 'जैसे रिसेप्शन, ICU') . field('cap_en', 'नाम (English)') . '<button class="btn main">फ़ोटो जोड़ें</button></form><div class="thumbs">';
     foreach (q('SELECT * FROM photos ORDER BY id DESC') as $x) $h .= '<figure><img src="../api/photo.php?f=' . e($x['file']) . '" alt=""><figcaption>' . ($x['kind'] === 'hero' ? 'पहली स्क्रीन' : e($x['cap_hi'])) . '</figcaption><form method="post" data-confirm="फ़ोटो हटाएँ?">' . act('delphoto') . '<input type="hidden" name="id" value="' . $x['id'] . '"><button class="link red">हटाएँ</button></form></figure>';
     page('फ़ोटो', $h . '</div>', 'photos');
+}
+if ($p === 'wa') {
+    $nums = q('SELECT slug, wa FROM doctors')->fetchAll(PDO::FETCH_KEY_PAIR); $have = count(array_filter($nums));
+    $h = '<p class="note' . (wa_on() && $have ? '' : ' em') . '"><span>' . (wa_on() ? ($have ? 'अपने आप मैसेज चालू है। वेबसाइट से बुकिंग आते ही उस डॉक्टर को मैसेज जाएगा।' : 'सेवा जुड़ गई है, पर किसी डॉक्टर का नंबर नहीं भरा है।') : 'अपने आप मैसेज बंद है। डॉक्टर का नंबर भरते ही अपॉइंटमेंट के आगे "डॉक्टर को भेजें" बटन आ जाएगा।') . '</span></p>'
+        . '<h2>1. डॉक्टरों के WhatsApp नंबर</h2><p>ये नंबर वेबसाइट पर कहीं नहीं दिखते। जिसे मैसेज नहीं चाहिए उसका ख़ाली छोड़ दें।</p><form method="post" class="box">' . act('wadocs');
+    foreach (content()['doctors'] as $d) $h .= field('wa_' . $d['slug'], $d['name'][0], $nums[$d['slug']] ?? '', '', 'tel', 'inputmode="numeric" autocomplete="off"');
+    $h .= '<button class="btn main">नंबर सेव करें</button></form><h2>2. अपने आप मैसेज</h2><ol class="steps"><li>AiSensy में खाता बनाएँ और अस्पताल का WhatsApp Business नंबर जोड़ें। उनसे पहले पूछ लें कि नंबर फ़ोन के ऐप में भी चलता रहेगा (coexistence)।</li><li>नीचे वाला नमूना Utility और Hindi चुनकर मंज़ूरी के लिए भेजें।</li><li>AiSensy में उसी नमूने से API Campaign बनाकर Live करें।</li><li>API key और campaign का नाम यहाँ भरें, फिर जाँच मैसेज भेजें।</li></ol><div class="f gap"><label for="tpl">मैसेज का नमूना (ज्यों का त्यों कॉपी करें)</label><textarea id="tpl" rows="9" readonly>' . e(WA_TEMPLATE) . '</textarea><small>अगर Meta से सीधे खाता लिया है, तो नमूने का नाम छोटे अंग्रेज़ी अक्षरों में रखें, जैसे new_appointment</small></div>'
+        . '<form method="post" class="box">' . act('waset') . '<div class="f"><label for="wa_mode">कौन-सी सेवा</label><select id="wa_mode" name="wa_mode">' . options(WA_MODES, setting('wa_mode')) . '</select></div>' . field('wa_key', 'API key या Access token', '', setting('wa_key') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'यह किसी को WhatsApp या फ़ोन पर न बताएँ।', 'password', 'autocomplete="off"') . field('wa_template', 'Campaign का नाम (AiSensy) या नमूने का नाम (Meta)', setting('wa_template'), '', 'text', 'autocomplete="off"') . field('wa_phone_id', 'Phone number ID', setting('wa_phone_id'), 'सिर्फ़ Meta के लिए। यह मोबाइल नंबर नहीं है।', 'text', 'inputmode="numeric" autocomplete="off"') . '<button class="btn main">सेव करें</button></form>';
+    if (wa_on()) $h .= '<h2>3. जाँच मैसेज</h2><form method="post" class="box">' . act('watest') . field('to', 'किस WhatsApp नंबर पर भेजें', '', 'पहले अपने किसी दूसरे नंबर पर भेजकर देखें।', 'tel', 'required inputmode="numeric"') . '<button class="btn main">जाँच मैसेज भेजें</button></form>';
+    page('डॉक्टर को WhatsApp', $h, 'wa');
 }
 if ($p === 'settings') {
     $f = fn($k, $label, $hint = '', $type = 'text', $attr = '') => field($k, $label, setting($k), $hint, $type, $attr);

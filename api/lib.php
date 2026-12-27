@@ -46,6 +46,16 @@ function db(bool $create = false): ?PDO {
         COMMIT;");
         @chmod($file, 0600);
     }
+    if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 2) {
+        $p->exec('BEGIN IMMEDIATE');
+        if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 2) $p->exec("
+        ALTER TABLE doctors ADD COLUMN wa TEXT NOT NULL DEFAULT '';
+        ALTER TABLE appts ADD COLUMN wa_state TEXT NOT NULL DEFAULT '';
+        ALTER TABLE appts ADD COLUMN wa_at TEXT NOT NULL DEFAULT '';
+        ALTER TABLE appts ADD COLUMN wa_err TEXT NOT NULL DEFAULT '';
+        PRAGMA user_version=2;");
+        $p->exec('COMMIT');
+    }
     return $pdo = $p;
 }
 
@@ -59,13 +69,21 @@ function content(): array { static $c = null; return $c ??= json_decode((string)
 function doctor(string $slug): ?array { foreach (content()['doctors'] as $d) if ($d['slug'] === $slug) return $d; return null; }
 function dept_name(string $slug, int $l = 0): string { return content()['depts'][$slug][$l] ?? ''; }
 
-function json_out(array $data, int $code = 200, string $cache = 'no-store'): never {
+function json_send(array $data, int $code = 200, string $cache = 'no-store'): void {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: ' . $cache);
     header('X-Content-Type-Options: nosniff');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
+}
+function json_out(array $data, int $code = 200, string $cache = 'no-store'): never { json_send($data, $code, $cache); exit; }
+
+/** Answers the visitor now and lets the script go on with slower work such as messages. */
+function json_then(array $data): void {
+    ignore_user_abort(true);
+    json_send($data);
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
 }
 
 /** Public POST endpoints: same-site requests only. */
@@ -163,6 +181,56 @@ function notify(string $ref, array $a): void {
         . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\nमरीज़ की जानकारी देखने और पक्का करने के लिए:\nhttps://noblecarehospital.com/admin/\n";
     @mail($to, '=?UTF-8?B?' . base64_encode("नया अपॉइंटमेंट $ref") . '?=', chunk_split(base64_encode($body)),
         "From: Noble Care Hospital <no-reply@noblecarehospital.com>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64");
+}
+
+// ---- WhatsApp message to the doctor ----
+const WA_MODES = ['' => 'बंद', 'aisensy' => 'AiSensy', 'meta' => 'Meta Cloud API'];
+const WA_TEMPLATE = "नमस्ते {{1}},\nNoble Care Hospital, सीकर में आपके लिए नया अपॉइंटमेंट आया है।\nमरीज़: {{2}}\nतारीख़: {{3}}\nसमय: {{4}}\nमरीज़ का फ़ोन: {{5}}\nबुकिंग नंबर: {{6}}\nयह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।";
+
+function wa_on(): bool { return setting('wa_mode') !== '' && setting('wa_key') !== '' && setting('wa_template') !== '' && (setting('wa_mode') !== 'meta' || setting('wa_phone_id') !== ''); }
+function doctor_wa(string $slug): string { return $slug === '' ? '' : (string)q('SELECT wa FROM doctors WHERE slug=?', [$slug])->fetchColumn(); }
+
+/** The six values of WA_TEMPLATE, in order. The illness note is left out on purpose. */
+function wa_values(array $a): array {
+    // Letters only: a name typed on the website can never carry a link or a number to the doctor.
+    $name = trim(preg_replace('/\s+/u', ' ', preg_replace("/[^\\p{L}\\p{M}\\x{200C}\\x{200D} '-]/u", ' ', $a['name'])));
+    return [doctor($a['doctor'])['name'][0] ?? 'डॉक्टर साहब', mb_substr($name, 0, 40) ?: 'नाम पैनल में देखें', $a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं', $a['slot'] ? date('g:i A', strtotime($a['slot'])) : 'तय नहीं', $a['phone'], $a['ref']];
+}
+
+/** Sends the approved template. Returns '' when WhatsApp accepted it, otherwise the reason in Hindi. */
+function wa_send(string $to, array $values): string {
+    if (!function_exists('curl_init')) return 'Hostinger के PHP Configuration में curl extension चालू करें।';
+    $key = setting('wa_key'); $tpl = setting('wa_template');
+    if (setting('wa_mode') === 'meta') {
+        $url = (getenv('NCH_META_URL') ?: 'https://graph.facebook.com') . '/v23.0/' . rawurlencode(setting('wa_phone_id')) . '/messages';
+        $head = ['Authorization: Bearer ' . $key];
+        $body = ['messaging_product' => 'whatsapp', 'to' => '91' . $to, 'type' => 'template', 'template' => ['name' => $tpl, 'language' => ['code' => 'hi'], 'components' => [['type' => 'body', 'parameters' => array_map(fn($v) => ['type' => 'text', 'text' => $v], $values)]]]];
+    } else {
+        $url = (getenv('NCH_AISENSY_URL') ?: 'https://backend.aisensy.com') . '/campaign/t1/api/v2';
+        $head = [];
+        $body = ['apiKey' => $key, 'campaignName' => $tpl, 'destination' => '91' . $to, 'userName' => $values[0], 'source' => 'website', 'templateParams' => $values];
+    }
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_HTTPHEADER => [...$head, 'Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
+    $raw = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    if ($raw === false) return 'WhatsApp सेवा से जवाब नहीं मिला। दोबारा भेजने से पहले डॉक्टर से पूछ लें, मैसेज शायद पहुँच गया हो।';
+    $r = json_decode((string)$raw, true); $r = is_array($r) ? $r : [];
+    if (setting('wa_mode') === 'meta' ? $code === 200 && !empty($r['messages'][0]['id']) : $code >= 200 && $code < 300 && !in_array($r['success'] ?? true, [false, 'false'], true)) return '';
+    $n = (int)($r['error']['code'] ?? 0);
+    $why = [190 => 'Access token ग़लत है या उसकी मियाद ख़त्म हो गई है।', 131026 => 'डॉक्टर के इस नंबर पर मैसेज नहीं पहुँच सकता। नंबर जाँचें।', 131030 => 'Meta खाता अभी जाँच मोड में है, यह नंबर उसकी सूची में नहीं है।', 131042 => 'Meta खाते में भुगतान का तरीका नहीं जुड़ा है।', 132000 => 'नमूने में ख़ानों की गिनती अलग है। नमूना ठीक वैसा ही बनाएँ जैसा पैनल में लिखा है।', 132001 => 'इस नाम का मंज़ूर नमूना हिंदी में नहीं मिला।'][$n] ?? '';
+    if ($why !== '') return $why;
+    $m = $r['error']['message'] ?? $r['errorMessage'] ?? $r['message'] ?? '';
+    return "WhatsApp सेवा ने मना किया ($code)" . (is_string($m) && $m !== '' ? ': ' . mb_substr(str_replace($key, '***', $m), 0, 160) : '।');
+}
+
+/** Tells the doctor about one booking and notes the result on it. */
+function wa_doctor(array $a): string {
+    $to = doctor_wa($a['doctor']);
+    if (!wa_on()) return 'अपने आप मैसेज की सेवा चालू नहीं है।';
+    if ($to === '') return 'डॉक्टर का WhatsApp नंबर नहीं भरा है।';
+    $err = allow('wa-day', 300, 86400) ? wa_send($to, wa_values($a)) : 'आज के 300 मैसेज पूरे हो गए।';
+    q('UPDATE appts SET wa_state=?, wa_at=?, wa_err=? WHERE ref=?', [$err === '' ? 'sent' : 'failed', date('Y-m-d H:i:s'), $err, $a['ref']]);
+    return $err;
 }
 
 set_exception_handler(function (Throwable $e) {

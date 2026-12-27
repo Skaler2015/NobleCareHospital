@@ -12,6 +12,8 @@ body.panel { padding: 0; background: var(--mint); font-size: 1.05rem; }
 .pmain > .note { margin-bottom: 20px; background: var(--mint-2); }
 .pmain .note.em { margin: 14px 0; background: var(--red-bg); }
 .pmain small, .dim { color: var(--soft); font-size: .98rem; line-height: 1.45; }
+.gap { margin-top: 22px; }
+.bad { color: var(--red-ink); font-size: 1rem; }
 .link { background: none; border: 0; padding: 8px 0; color: var(--teal); text-decoration: underline; }
 .link.red { color: var(--red-ink); }
 .box { display: grid; gap: 16px; max-width: 520px; margin: 18px 0 26px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }

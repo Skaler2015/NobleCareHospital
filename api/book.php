@@ -18,5 +18,7 @@ if (str('mode') === 'video' && setting('video') === '1') $a['note'] = trim('[व
 purge();
 $r = book($a);
 if (isset($r['error'])) json_out($r, 409);
-notify($r['ref'], ['slot' => $r['slot']] + $a);
-json_out($r);
+json_then($r);
+$a = ['ref' => $r['ref'], 'slot' => $r['slot']] + $a;
+try { notify($r['ref'], $a); if (wa_on() && doctor_wa($a['doctor']) !== '') wa_doctor($a); }
+catch (Throwable $e) { error_log('nch: message for ' . $r['ref'] . ': ' . $e->getMessage()); }
