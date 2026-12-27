@@ -15,6 +15,9 @@ function bot_verify(): string {
     return setting('bot_verify');
 }
 
+/** What happened to the last message, for the panel. Only the last 4 digits of a number are kept. */
+function bot_note(string $what, string $from = ''): void { set_setting('bot_note', date('d-m-Y, g:i A') . ($from !== '' ? ', आख़िरी 4 अंक ' . substr($from, -4) . ' वाले नंबर से' : '') . ': ' . $what); }
+
 // ---- sending ----
 function bot_send(string $to, array $msg): void {
     $a = wa_post(meta_url('/messages'), ['Authorization: Bearer ' . setting('wa_key')], ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to] + $msg);
@@ -139,10 +142,10 @@ function bot_handle(array $m): void {
     $mode = setting('bot_mode'); $to = is_string($m['from'] ?? null) ? $m['from'] : ''; $type = $m['type'] ?? '';
     if ($mode === '' || in_array($type, ['reaction', 'system', 'ephemeral'], true)) return;
     // Meta repeats undelivered messages for days: an old one must not get a sudden answer
-    if ((int)($m['timestamp'] ?? 0) < time() - 1800) return;
-    if (!preg_match('/^\d{8,15}$/', $to)) { if ($mode === 'on') set_setting('bot_err', 'एक मरीज़ का मोबाइल नंबर Meta से नहीं आया, इसलिए बॉट जवाब नहीं दे सका।'); return; }
+    if ((int)($m['timestamp'] ?? 0) < time() - 1800) { bot_note('मैसेज आधे घंटे से ज़्यादा देर से पहुँचा, इसलिए जवाब नहीं दिया।', $to); return; }
+    if (!preg_match('/^\d{8,15}$/', $to)) { bot_note('मैसेज आया, पर Meta ने भेजने वाले का नंबर नहीं बताया।'); if ($mode === 'on') set_setting('bot_err', 'एक मरीज़ का मोबाइल नंबर Meta से नहीं आया, इसलिए बॉट जवाब नहीं दे सका।'); return; }
     $phone = preg_match('/^91([6-9]\d{9})$/', $to, $x) ? $x[1] : '';
-    if ($mode === 'test' && $phone !== bot_test()) return;
+    if ($mode === 'test' && $phone !== bot_test()) { bot_note('मैसेज आया, पर यह जाँच वाला नंबर नहीं है, इसलिए जवाब नहीं दिया।', $to); return; }
 
     // One message at a time from each person, and each message only once
     $lock = fopen(data_dir() . '/bot-' . (crc32($to) % 8) . '.lock', 'c');
@@ -150,6 +153,7 @@ function bot_handle(array $m): void {
     if (!allow('wam|' . ($m['id'] ?? ''), 1, 86400) || !allow('bot|' . $to, 60, 3600) || !allow('bot-day', 1500, 86400)) return;
     if ($phone === '') { bot_text($to, 'यहाँ से बुकिंग सिर्फ़ भारत के मोबाइल नंबर से हो सकती है। कृपया +91 1572 271272 पर कॉल करें।'); return; }
 
+    bot_note('मैसेज आया और बॉट ने उसे पढ़ा।', $to);
     [$step, $d] = bot_state($phone);
     $tap = ''; $text = '';
     if ($type === 'interactive') $tap = (string)($m['interactive']['button_reply']['id'] ?? $m['interactive']['list_reply']['id'] ?? '');

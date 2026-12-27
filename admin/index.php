@@ -230,7 +230,7 @@ if ($do !== '') {
         if ($secret !== '' && !preg_match('/^[0-9a-f]{32}$/', $secret)) go('p=bot', 'App secret 32 अक्षरों का होता है। Meta से दोबारा कॉपी करें।', true);
         if ($test === '') go('p=bot', 'जाँच वाला नंबर 10 अंकों का मोबाइल नंबर होना चाहिए।', true);
         if ($secret !== '') set_setting('bot_secret', $secret);
-        set_setting('bot_test', $test); set_setting('bot_err', '');
+        set_setting('bot_test', $test); set_setting('bot_err', ''); set_setting('bot_badsign', '');
         if ($mode !== '' && !bot_ready()) { set_setting('bot_mode', ''); go('p=bot', 'सेव हो गया, पर बॉट अभी बंद है। पहले "WhatsApp सूचना" पेज पर Meta की जानकारी और यहाँ App secret भरें।', true); }
         set_setting('bot_mode', $mode); audit('WhatsApp बॉट: ' . BOT_MODES[$mode]);
         go('p=bot', $mode === '' ? 'बॉट बंद है।' : ($mode === 'test' ? "बॉट अब सिर्फ़ $test को जवाब देगा।" : 'बॉट सभी मरीज़ों के लिए चालू है।'));
@@ -430,6 +430,8 @@ if ($p === 'bot') {
     $n = (int)q("SELECT COUNT(*) FROM appts WHERE note='[WhatsApp से बुकिंग]' AND created>=?", [date('Y-m-d', strtotime('-29 days'))])->fetchColumn();
     $h = '<p class="note' . ($mode === 'on' ? '' : ' em') . '"><span>' . ['' => 'बॉट बंद है। मरीज़ों को कोई जवाब नहीं जाता।', 'test' => 'जाँच चल रही है। बॉट सिर्फ़ ' . e(bot_test()) . ' को जवाब देगा।', 'on' => "बॉट चालू है। पिछले 30 दिन में बॉट से $n बुकिंग आईं।"][$mode] . ' ' . ($seen === '' ? 'Meta से अभी कोई मैसेज यहाँ नहीं पहुँचा है।' : 'Meta से मैसेज यहाँ पहुँच रहे हैं।') . '</span></p>'
         . ($bad !== '' ? '<p class="note em"><span>बॉट का पिछला जवाब नहीं गया। ' . e($bad) . '</span></p>' : '')
+        . (setting('bot_badsign') !== '' ? '<p class="note em"><span>' . date('d-m-Y, g:i A', (int)setting('bot_badsign')) . ' पर मैसेज आया, पर App secret मेल नहीं खाया। Meta से App secret दोबारा कॉपी करके नीचे सेव करें।</span></p>' : '')
+        . (setting('bot_note') !== '' ? '<p class="note"><span>आख़िरी मैसेज, ' . e(setting('bot_note')) . '</span></p>' : '')
         . '<p>मरीज़ अस्पताल के Meta वाले नंबर पर WhatsApp करके डॉक्टर, तारीख़ और समय चुनता है। बुकिंग "अपॉइंटमेंट" पेज पर आती है। बॉट इलाज की सलाह नहीं देता।</p>'
         . '<h2>1. सेटिंग</h2><form method="post" class="box">' . act('botset') . '<div class="f"><label for="bot_mode">बॉट</label><select id="bot_mode" name="bot_mode">' . options(BOT_MODES, $mode) . '</select></div>' . field('bot_test', 'जाँच वाला नंबर', bot_test(), 'जाँच के समय बॉट सिर्फ़ इसी को जवाब देगा।', 'tel', 'required inputmode="numeric" autocomplete="off"') . field('bot_secret', 'App secret', '', setting('bot_secret') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'Meta में App settings, फिर Basic पेज पर मिलता है। यह किसी को न बताएँ।', 'password', 'autocomplete="off"') . '<button class="btn main">सेव करें</button></form>'
         . '<h2>2. Meta में भरने की जानकारी</h2><div class="box">' . field('cb', 'Callback URL', 'https://noblecarehospital.com/api/whatsapp.php', '', 'text', 'readonly') . field('vt', 'Verify token', bot_verify(), 'इसे सिर्फ़ Meta के Verify token वाले ख़ाने में डालें।', 'text', 'readonly') . '</div>'

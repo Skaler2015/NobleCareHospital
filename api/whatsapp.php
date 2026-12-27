@@ -15,14 +15,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'method'], 405);
 $raw = (string)file_get_contents('php://input', false, null, 0, 1048576);
 // Only Meta knows the app secret, so nobody else can speak in a patient's name
 $sign = 'sha256=' . hash_hmac('sha256', $raw, setting('bot_secret'));
-if (setting('bot_secret') === '' || !hash_equals($sign, (string)($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''))) json_out(['error' => 'sign'], 403);
+if (setting('bot_secret') === '' || !hash_equals($sign, (string)($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''))) {
+    // Signed, but not with our secret: the App secret in the panel is wrong. Noted once a minute at most.
+    if (setting('bot_secret') !== '' && isset($_SERVER['HTTP_X_HUB_SIGNATURE_256']) && (int)setting('bot_badsign', '0') < time() - 60) set_setting('bot_badsign', (string)time());
+    json_out(['error' => 'sign'], 403);
+}
 json_then(['ok' => true]);
 if (setting('bot_seen') === '') set_setting('bot_seen', date('Y-m-d H:i:s'));
-if (!bot_ready()) exit;
+if (setting('bot_badsign') !== '') set_setting('bot_badsign', '');
+if (!bot_ready()) { bot_note('मैसेज आया, पर token या Phone number ID सेव नहीं है।'); exit; }
 $in = json_decode($raw, true);
 foreach ((array)($in['entry'] ?? []) as $e) foreach ((array)($e['changes'] ?? []) as $c) {
     $v = $c['value'] ?? [];
-    if (($c['field'] ?? '') !== 'messages' || (string)($v['metadata']['phone_number_id'] ?? '') !== setting('wa_phone_id')) continue;
+    if (($c['field'] ?? '') !== 'messages') continue;
+    if ((string)($v['metadata']['phone_number_id'] ?? '') !== setting('wa_phone_id')) { bot_note('मैसेज किसी दूसरे Phone number ID के लिए आया। "WhatsApp सूचना" पेज पर लिखा ID Meta से मिलाएँ।'); continue; }
     foreach ((array)($v['messages'] ?? []) as $m) {
         if (!is_array($m)) continue;
         try { bot_handle($m); } catch (Throwable $x) { error_log('nch: bot: ' . $x->getMessage() . ' @ ' . $x->getLine()); }
