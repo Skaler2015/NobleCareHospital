@@ -331,9 +331,20 @@
     }).catch(function () { day = ''; });
   };
 
-  // Choosing a doctor also sets the department; changing department clears a mismatched doctor
+  // A chosen department leaves only its own doctors in the list. Options are taken out, not hidden: iPhones show hidden ones.
+  var everyone = $$('option', f.doctor);
+  var ours = function () {
+    var dep = f.dept.value, was = f.doctor.value;
+    f.doctor.replaceChildren.apply(f.doctor, everyone.filter(function (o) { return !o.value || !dep || o.dataset.dept === dep; }));
+    f.doctor.value = was;
+    if (f.doctor.selectedIndex < 0) f.doctor.selectedIndex = 0;
+    return f.doctor.value !== was;
+  };
+  f.dept.addEventListener('change', function () { if (ours()) times(); });
+  // Choosing a doctor first fills in the department and keeps the full list, so another doctor is still one tap away
   f.doctor.addEventListener('change', function () { var d = f.doctor.selectedOptions[0].dataset.dept; if (d) f.dept.value = d; times(); });
-  f.dept.addEventListener('change', function () { var d = f.doctor.selectedOptions[0].dataset.dept; if (d && d !== f.dept.value) { f.doctor.selectedIndex = 0; times(); } });
+  window.addEventListener('pageshow', ours);
+  ours();
   f.date.addEventListener('change', times);
 
   openBooking = function () {
