@@ -2,6 +2,7 @@
 // Noble Care Hospital: staff panel
 declare(strict_types=1);
 require __DIR__ . '/../api/lib.php';
+require __DIR__ . '/../api/bot.php';
 header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
@@ -30,7 +31,7 @@ function page(string $title, string $body, string $cur = ''): never {
     echo '<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . ' | Noble Care पैनल</title><link rel="icon" href="../images/favicon.svg"><link rel="stylesheet" href="' . $css('../css/style.css') . '"><link rel="stylesheet" href="' . $css('admin.css') . '"></head><body class="panel">';
     if ($me) {
         $nav = ['appts' => 'अपॉइंटमेंट', 'leaves' => 'डॉक्टर की छुट्टी'];
-        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'wa' => 'WhatsApp सूचना', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
+        if ($me['role'] === 'owner') $nav += ['doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो', 'wa' => 'WhatsApp सूचना', 'bot' => 'WhatsApp बॉट', 'settings' => 'अस्पताल की जानकारी', 'stats' => 'विज़िटर', 'users' => 'स्टाफ़'];
         echo '<header class="ptop"><b>Noble Care पैनल</b><nav aria-label="पैनल">';
         foreach ($nav as $k => $n) echo '<a href="./?p=' . $k . '"' . ($k === $cur ? ' aria-current="page"' : '') . '>' . $n . '</a>';
         echo '</nav><div class="pme"><a href="./?p=me"' . ($cur === 'me' ? ' aria-current="page"' : '') . '>' . e($me['name']) . '</a><form method="post">' . act('logout') . '<button class="link">बाहर निकलें</button></form></div></header>';
@@ -223,6 +224,17 @@ if ($do !== '') {
         db()->commit(); audit('WhatsApp सेवा: ' . WA_MODES[$mode]);
         go('p=wa', $mode === '' ? 'अपने आप मैसेज बंद है।' : (wa_on() ? ($mode === 'meta' ? 'सेव हो गया। नंबर नया है तो नीचे पहले उसे चालू करें, फिर जाँच मैसेज भेजें।' : 'सेव हो गया। अब नीचे से एक जाँच मैसेज भेजें।') : 'सेव हो गया, पर अभी अधूरा है। सारे ख़ाने भरें।'), $mode !== '' && !wa_on());
     }
+    if ($do === 'botset') {
+        $mode = str('bot_mode', 5); $secret = str('bot_secret', 100); $own = str('bot_test', 30); $test = mobile($own);
+        if (!isset(BOT_MODES[$mode])) go('p=bot', 'बॉट की हालत चुनें।', true);
+        if ($secret !== '' && !preg_match('/^[0-9a-f]{32}$/', $secret)) go('p=bot', 'App secret 32 अक्षरों का होता है। Meta से दोबारा कॉपी करें।', true);
+        if ($test === '') go('p=bot', 'जाँच वाला नंबर 10 अंकों का मोबाइल नंबर होना चाहिए।', true);
+        if ($secret !== '') set_setting('bot_secret', $secret);
+        set_setting('bot_test', $test); set_setting('bot_err', '');
+        if ($mode !== '' && !bot_ready()) { set_setting('bot_mode', ''); go('p=bot', 'सेव हो गया, पर बॉट अभी बंद है। पहले "WhatsApp सूचना" पेज पर Meta की जानकारी और यहाँ App secret भरें।', true); }
+        set_setting('bot_mode', $mode); audit('WhatsApp बॉट: ' . BOT_MODES[$mode]);
+        go('p=bot', $mode === '' ? 'बॉट बंद है।' : ($mode === 'test' ? "बॉट अब सिर्फ़ $test को जवाब देगा।" : 'बॉट सभी मरीज़ों के लिए चालू है।'));
+    }
     if ($do === 'wareg') {
         $pin = str('pin', 10);
         if (setting('wa_mode') !== 'meta' || setting('wa_key') === '' || setting('wa_phone_id') === '') go('p=wa', 'पहले Meta का token और Phone number ID सेव करें।', true);
@@ -412,6 +424,17 @@ if ($p === 'wa') {
     if (setting('wa_mode') === 'meta' && setting('wa_key') !== '' && setting('wa_phone_id') !== '') $h .= '<h2>नया नंबर चालू करें</h2><p>यह एक ही बार करना है। पहले Meta में OTP डालकर नंबर की पुष्टि कर लें।</p><form method="post" class="box">' . act('wareg') . field('pin', '6 अंकों का PIN', '', 'कोई भी 6 अंक ख़ुद चुनें और लिखकर रख लें। यह OTP नहीं है।', 'text', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"') . '<button class="btn main">नंबर चालू करें</button></form>';
     if (wa_on()) $h .= '<h2>जाँच मैसेज</h2><form method="post" class="box">' . act('watest') . field('to', 'किस WhatsApp नंबर पर भेजें', '', 'पहले अपने किसी दूसरे नंबर पर भेजकर देखें।', 'tel', 'required inputmode="numeric"') . '<button class="btn main">जाँच मैसेज भेजें</button></form>';
     page('WhatsApp सूचना', $h, 'wa');
+}
+if ($p === 'bot') {
+    $mode = bot_ready() ? setting('bot_mode') : ''; $bad = $mode === '' ? '' : setting('bot_err'); $seen = setting('bot_seen');
+    $n = (int)q("SELECT COUNT(*) FROM appts WHERE note='[WhatsApp से बुकिंग]' AND created>=?", [date('Y-m-d', strtotime('-29 days'))])->fetchColumn();
+    $h = '<p class="note' . ($mode === 'on' ? '' : ' em') . '"><span>' . ['' => 'बॉट बंद है। मरीज़ों को कोई जवाब नहीं जाता।', 'test' => 'जाँच चल रही है। बॉट सिर्फ़ ' . e(bot_test()) . ' को जवाब देगा।', 'on' => "बॉट चालू है। पिछले 30 दिन में बॉट से $n बुकिंग आईं।"][$mode] . ' ' . ($seen === '' ? 'Meta से अभी कोई मैसेज यहाँ नहीं पहुँचा है।' : 'Meta से मैसेज यहाँ पहुँच रहे हैं।') . '</span></p>'
+        . ($bad !== '' ? '<p class="note em"><span>बॉट का पिछला जवाब नहीं गया। ' . e($bad) . '</span></p>' : '')
+        . '<p>मरीज़ अस्पताल के Meta वाले नंबर पर WhatsApp करके डॉक्टर, तारीख़ और समय चुनता है। बुकिंग "अपॉइंटमेंट" पेज पर आती है। बॉट इलाज की सलाह नहीं देता।</p>'
+        . '<h2>1. सेटिंग</h2><form method="post" class="box">' . act('botset') . '<div class="f"><label for="bot_mode">बॉट</label><select id="bot_mode" name="bot_mode">' . options(BOT_MODES, $mode) . '</select></div>' . field('bot_test', 'जाँच वाला नंबर', bot_test(), 'जाँच के समय बॉट सिर्फ़ इसी को जवाब देगा।', 'tel', 'required inputmode="numeric" autocomplete="off"') . field('bot_secret', 'App secret', '', setting('bot_secret') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'Meta में App settings, फिर Basic पेज पर मिलता है। यह किसी को न बताएँ।', 'password', 'autocomplete="off"') . '<button class="btn main">सेव करें</button></form>'
+        . '<h2>2. Meta में भरने की जानकारी</h2><div class="box">' . field('cb', 'Callback URL', 'https://noblecarehospital.com/api/whatsapp.php', '', 'text', 'readonly') . field('vt', 'Verify token', bot_verify(), 'इसे सिर्फ़ Meta के Verify token वाले ख़ाने में डालें।', 'text', 'readonly') . '</div>'
+        . '<h2>3. चालू करने के कदम</h2><ol class="steps"><li><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta में अपना app</a> खोलें। App settings, फिर Basic पेज पर App secret के आगे Show दबाएँ, कॉपी करके ऊपर भरें, "जाँच" चुनें और सेव करें।</li><li>उसी Basic पेज पर Privacy policy URL में https://noblecarehospital.com/privacy.html भरें और सेव करें।</li><li>app के Step 2. Production setup पेज पर Configure Webhooks खोलें। ऊपर वाला Callback URL और Verify token डालकर Verify and save दबाएँ। फिर messages के आगे Subscribe चालू करें।</li><li>उसी पेज पर अपने नंबर के ऊपर वाला Subscribe webhooks चालू करें।</li><li>बाईं ओर Publish खोलकर app को publish करें। इसके बिना असली मैसेज बॉट तक नहीं आते।</li><li>जाँच वाले फ़ोन से अस्पताल के Meta वाले नंबर पर WhatsApp में "नमस्ते" भेजें और एक बुकिंग करके देखें। जाँच की बुकिंग की सूचना डॉक्टर को नहीं जाती। बाद में उसे "अपॉइंटमेंट" पेज से हटा दें।</li><li>सब ठीक लगे तो ऊपर "चालू" चुनकर सेव करें।</li></ol>';
+    page('WhatsApp बॉट', $h, 'bot');
 }
 if ($p === 'settings') {
     $f = fn($k, $label, $hint = '', $type = 'text', $attr = '') => field($k, $label, setting($k), $hint, $type, $attr);

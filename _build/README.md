@@ -26,3 +26,4 @@
 - पासवर्ड भूल जाएँ तो `nch-data/setup-code.txt` बनाकर उसमें कम से कम 8 अक्षर का कोड लिखें और `/admin/` खोलें।
 - `api/content.json` अपने आप बनती है। `health.mjs` में बीमारियाँ, लेख और इमरजेंसी गाइड हैं।
 - छापने के लिए: `print/qr-poster.pdf` और `print/emergency-guide.pdf`
+- WhatsApp बॉट: `api/whatsapp.php` (Meta यहाँ मैसेज भेजता है) और `api/bot.php` (बातचीत)। पैनल में "WhatsApp बॉट" से चालू-बंद होता है। App secret इस repo में कभी नहीं।

@@ -57,6 +57,13 @@ function db(bool $create = false): ?PDO {
         PRAGMA user_version=2;");
         $p->exec('COMMIT');
     }
+    if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 3) {
+        $p->exec('BEGIN IMMEDIATE');
+        if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 3) $p->exec('
+        CREATE TABLE IF NOT EXISTS wa_chat(phone TEXT PRIMARY KEY, step TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+        PRAGMA user_version=3;');
+        $p->exec('COMMIT');
+    }
     return $pdo = $p;
 }
 
@@ -146,8 +153,8 @@ function slots(string $slug, string $date, int $ignore = 0): array {
     return ['state' => 'open', 'slots' => array_keys($out)];
 }
 
-/** Bookings are kept for 180 days after the visit, then removed (see the privacy page). */
-function purge(): void { q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
+/** Bookings are kept for 180 days after the visit, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
+function purge(): void { q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
 
 function new_ref(): string {
     $abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; $r = 'NC-';
