@@ -53,7 +53,10 @@ function page(string $title, string $body, string $cur = '', string $sub = ''): 
     $mark = '<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#fff"/><path d="M18 9h8v9h9v8h-9v9h-8v-9H9v-8h9z" fill="#0F766E"/></svg>';
     $foot = '<script src="' . asset('admin.js') . '" defer></script></body></html>';
     if (!$me) {
-        echo '<body class="panel door"><div class="door-pic"><img src="../images/hero.jpg" alt=""><p>' . $mark . '<b>Noble Care Hospital</b><span>सीकर</span></p></div><main class="pmain">' . $note . '<h1>' . e($title) . '</h1>' . $body . '</main>' . $foot; exit;
+        // The hospital seen through the arch of the website
+        $arch = '<path d="M0 500V206A37.4 37.4 0 0 1 17.7 141.7A36.4 36.4 0 0 1 58.1 90.7A42.8 42.8 0 0 1 121.4 48.0Q168 22 200 0Q232 22 278.6 48.0A42.8 42.8 0 0 1 341.9 90.7A36.4 36.4 0 0 1 382.3 141.7A37.4 37.4 0 0 1 400.0 206.0V500Z"/>'; $ring = fn(string $s) => '<g class="ring" transform="translate(280 640) scale(' . $s . ') translate(-200 -500)">' . $arch . '</g>';
+        echo '<body class="panel door"><header><p>' . $mark . '<span><b>Noble Care Hospital</b><small>सीकर</small></span></p><svg class="gate" viewBox="0 0 560 640" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><clipPath id="arch">' . $arch . '</clipPath>' . $ring('1.28') . $ring('1.14') . '<g transform="translate(80 140)" clip-path="url(#arch)"><image href="../images/hero.jpg" width="400" height="536"/></g></svg></header>'
+            . '<main class="pmain"><div class="ttl"><h1>' . e($title) . '</h1>' . ($sub !== '' ? '<p>' . $sub . '</p>' : '') . '</div>' . $note . $body . '</main>' . $foot; exit;
     }
     $owner = $me['role'] === 'owner'; $n = new_count(); $wait = $owner && setting('site_draft') !== '';
     $here = fn(string $k) => $k === $cur ? ' aria-current="page"' : '';
