@@ -9,7 +9,7 @@ const NAV = [
     'रोज़ का काम' => ['home' => 'होम', 'appts' => 'अपॉइंटमेंट', 'leaves' => 'डॉक्टर की छुट्टी'],
     'वेबसाइट' => ['site' => 'वेबसाइट बदलें', 'doctors' => 'डॉक्टर और OPD', 'items' => 'सूचना, पैकेज, रिव्यू', 'photos' => 'फ़ोटो'],
     'WhatsApp' => ['wa' => 'WhatsApp सूचना', 'bot' => 'WhatsApp बॉट'],
-    'अस्पताल' => ['stats' => 'रिपोर्ट', 'settings' => 'अस्पताल की जानकारी', 'users' => 'स्टाफ़'],
+    'अस्पताल' => ['stats' => 'रिपोर्ट', 'jobs' => 'नौकरी', 'settings' => 'अस्पताल की जानकारी', 'users' => 'स्टाफ़'],
 ];
 function ic(string $n, string $cls = ''): string { static $i = null; $i ??= require __DIR__ . '/icons.php'; return '<svg class="i ' . $cls . '" viewBox="0 0 24 24" aria-hidden="true">' . $i[$n] . '</svg>'; }
 /** सोमवार, 28 दिसंबर */
@@ -17,6 +17,7 @@ function day_name(string $d, bool $year = false): string { $t = strtotime($d); r
 function clock12(string $t): string { return date('g:i A', strtotime($t)); }
 /** Grows with every booking changed in the panel, so an open screen knows it is out of date. */
 function last_change(): int { return (int)q('SELECT MAX(rowid) FROM log')->fetchColumn(); }
+function new_applicants(): int { return (int)q("SELECT COUNT(*) FROM applicants WHERE status='new'")->fetchColumn(); }
 function new_count(): int { return (int)q("SELECT COUNT(*) FROM appts WHERE status='new'")->fetchColumn(); }
 
 /** Columns over days. $days: Y-m-d => number, oldest first. Works without scripts; the numbers are also in a table. */
@@ -130,7 +131,7 @@ function page(string $title, string $body, string $cur = '', string $sub = '', s
     foreach (NAV as $g => $list) {
         if (!$owner && $g !== 'रोज़ का काम') continue;
         echo '<h2>' . $g . '</h2>';
-        foreach ($list as $k => $name) echo '<a href="./?p=' . $k . '"' . $here($k) . '>' . ic($k) . '<span>' . $name . '</span>' . ($k === 'appts' ? '<em class="cnt" data-count' . ($n ? '' : ' hidden') . '>' . $n . '</em>' : '') . ($k === 'site' && $wait ? '<em class="cnt" title="बदलाव वेबसाइट पर डालने बाकी हैं">बाकी</em>' : '') . '</a>';
+        foreach ($list as $k => $name) echo '<a href="./?p=' . $k . '"' . $here($k) . '>' . ic($k) . '<span>' . $name . '</span>' . ($k === 'appts' ? '<em class="cnt" data-count' . ($n ? '' : ' hidden') . '>' . $n . '</em>' : '') . ($k === 'jobs' && ($j = new_applicants()) ? '<em class="cnt">' . $j . '</em>' : '') . ($k === 'site' && $wait ? '<em class="cnt" title="बदलाव वेबसाइट पर डालने बाकी हैं">बाकी</em>' : '') . '</a>';
     }
     echo '</nav><div class="who"><a href="./?p=me"' . $here('me') . '>' . ic('me') . '<span><b>' . e($me['name']) . '</b><small>' . ($owner ? 'मालिक' : 'रिसेप्शन') . ' · पासवर्ड बदलें</small></span></a><form method="post">' . act('logout') . '<button class="ibtn" title="बाहर निकलें">' . ic('out') . '<span class="sr">बाहर निकलें</span></button></form></div></aside><div class="veil" hidden></div>'
         . '<div class="stage"><header class="ptop"><button type="button" class="ibtn open" aria-label="मेन्यू" aria-expanded="false" aria-controls="pnav">' . ic('menu') . '</button><form class="quick" role="search"><input type="hidden" name="p" value="appts"><input type="hidden" name="v" value="all">' . ic('search') . '<input name="q" type="search" placeholder="मरीज़ का नाम, मोबाइल या बुकिंग नंबर" aria-label="मरीज़ खोजें" autocomplete="off"></form>'

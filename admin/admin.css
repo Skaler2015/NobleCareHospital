@@ -265,6 +265,9 @@ legend { padding: 0 8px; font-weight: 700; font-size: 1.2rem; }
   @keyframes rise { from { opacity: 0; } } @keyframes glow { from { opacity: 0; } }
 }
 
+/* Job applications */
+.apls .apl { display: grid; grid-template-columns: auto minmax(0, 1fr) 272px; align-items: start; gap: 8px 16px; padding: 18px 0; } .apl h3 { font-size: 1.18rem; line-height: 1.4; } .apl p { line-height: 1.45; } .apl .own { margin-top: 6px; } .apl .chips { margin-top: 6px; }
+.apl .side { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; } .apl .side .btn { width: 100%; padding-inline: 8px; } .apl .side form:last-child { grid-column: 2; text-align: right; }
 @media (max-width: 1280px) { .work, .work.left { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } .duo { grid-template-columns: minmax(0, 1fr); } .work, .work.left, .work.even, .work.toc, .bookit { grid-template-columns: minmax(0, 1fr); } .bookit .tall { grid-area: auto; } .datas.row4 { grid-template-columns: 1fr 1fr; } .toc > nav { position: static !important; } .toc .links { display: flex; overflow-x: auto; scrollbar-width: none; } .toc .links a { white-space: nowrap; } }
 @media (max-width: 1560px) {
@@ -334,3 +337,4 @@ legend { padding: 0 8px; font-weight: 700; font-size: 1.2rem; }
   .sheet .ptable { min-width: 0; }
   .ptable { border: 1px solid #999; border-radius: 0; } .ptable th, .ptable td { padding: 5px 8px; border-bottom: 1px solid #999; } .sheet { break-inside: auto; } tr { break-inside: avoid; }
 }
+@media (max-width: 760px) { .apls .apl { grid-template-columns: auto minmax(0, 1fr); } .apl .side { grid-column: 1 / -1; } }

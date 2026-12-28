@@ -120,7 +120,7 @@ function web_fill(string $tpl, array $v): string {
 }
 
 /** The part of the website a page belongs to, when the owner can hide that part. */
-function web_part(string $file): string { return ['health-packages.html' => 'packages', 'blog.html' => 'blog', 'tools.html' => 'tools', 'notices.html' => 'notices', 'schemes.html' => 'schemes', 'faq.html' => 'faq', 'about.html' => 'about'][preg_replace(['#^en/#', '#^(blog|schemes)/.*#'], ['', '$1.html'], $file)] ?? ''; }
+function web_part(string $file): string { return ['health-packages.html' => 'packages', 'blog.html' => 'blog', 'tools.html' => 'tools', 'notices.html' => 'notices', 'careers.html' => 'jobs', 'job-apply.html' => 'jobs', 'schemes.html' => 'schemes', 'faq.html' => 'faq', 'about.html' => 'about'][preg_replace(['#^en/#', '#^(blog|schemes)/.*#'], ['', '$1.html'], $file)] ?? ''; }
 /** Where an address leads that has no page any more: the list it was in, or the home page. */
 function web_moved(string $file, array $c): string {
     if (!preg_match('#^((?:en/)?)(?:(doctors|departments|blog|schemes)/)?[a-z0-9-]+\.html$#', $file, $m)) return '';

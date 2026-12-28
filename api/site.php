@@ -22,7 +22,15 @@ foreach ($docs as &$d) $d['week'] = (object)$d['week'];
 unset($d);
 $items = [];
 foreach (q("SELECT * FROM items WHERE until='' OR until>=? ORDER BY id DESC", [$today]) as $i)
-    $items[] = ['type' => $i['type'], 'title' => [$i['title_hi'], $i['title_en'] ?: $i['title_hi']], 'body' => [$i['body_hi'], $i['body_en'] ?: $i['body_hi']], 'extra' => $i['extra']];
+{
+    $more = [];
+    if ($i['type'] === 'job') {
+        if (in_array('jobs', $now['hide'], true)) continue;
+        $m = json_decode($i['more'], true) ?: []; $w = fn(string $l, string $k) => ($m[$k] ?? '') === '' ? ['', ''] : [job_word($l, $m[$k]), job_word($l, $m[$k], 1)];
+        $more = ['id' => (int)$i['id'], 'last' => $i['until'], 'posts' => $m['posts'] ?? '', 'qual' => [$m['qual_hi'] ?? '', ($m['qual_en'] ?? '') ?: ($m['qual_hi'] ?? '')], 'kind' => $w('kind', 'kind'), 'need' => $w('need', 'need')];
+    }
+    $items[] = $more + ['type' => $i['type'], 'title' => [$i['title_hi'], $i['title_en'] ?: $i['title_hi']], 'body' => [$i['body_hi'], $i['body_en'] ?: $i['body_hi']], 'extra' => $i['extra']];
+}
 $photos = ['hero' => '', 'gallery' => []];
 foreach (q('SELECT * FROM photos ORDER BY id') as $p) {
     if ($p['kind'] === 'hero') $photos['hero'] = $p['file'];

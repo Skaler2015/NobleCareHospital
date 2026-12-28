@@ -178,7 +178,7 @@ html[data-big] #nav a { padding-inline: 6px; font-size: 1.02rem; }
 .note.em > .i { color: inherit; }
 .two { display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; align-items: start; }
 .two h2 { margin-bottom: 14px; font-size: 1.65rem; }
-.two p + .note { margin-top: 18px; }
+.two p + .note, .two ul + .note { margin-top: 18px; }
 
 .ask { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
 .ask h3 { margin-bottom: 8px; }
@@ -212,6 +212,7 @@ html[data-big] #nav a { padding-inline: 6px; font-size: 1.02rem; }
 .f textarea { resize: vertical; }
 .f [aria-invalid] { border-color: var(--red); }
 #nav button.m { gap: .5em; width: 100%; padding: 13px 4px; border: 0; background: none; font-size: 1.2rem; text-align: left; }
+.form .wide { grid-column: 1 / -1; } .f input[type=file] { padding: 11px 14px; } .f ::file-selector-button { margin-right: 12px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--mint-2); color: var(--teal); font: inherit; font-weight: 700; } .jobs .card .btn { margin-top: 18px; }
 .trap { position: absolute; left: -9999px; }
 .agree { grid-column: 1 / -1; }
 .agree label { display: flex; gap: 12px; line-height: 1.5; }

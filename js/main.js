@@ -211,7 +211,7 @@
       put('schemes-page', function (el) { var c = $('.cards', el); c.replaceWith(cards(true)); el.hidden = false; });
     }
     var of = function (t) { return d.items.filter(function (i) { return i.type === t; }); };
-    var reviews = of('review'), packs = of('package'), news = d.items.filter(function (i) { return /notice|camp|job/.test(i.type); });
+    var reviews = of('review'), packs = of('package'), news = d.items.filter(function (i) { return /notice|camp|job/.test(i.type); }), jobs = of('job'), told = news.filter(function (i) { return i.type !== 'job'; });
     if (reviews.length) put('reviews', function (el) {
       el.replaceChildren(h('div', { class: 'cards' }, reviews.map(function (r) { return h('blockquote', { class: 'card' }, [h('p', { class: 'stars', role: 'img', 'aria-label': r.extra + '/5' }, Array.from({ length: +r.extra }, function () { return ico(STAR); })), h('p', {}, r.body[0]), h('footer', {}, r.title[L])]); })));
     });
@@ -222,10 +222,24 @@
       el.hidden = false;
     });
     if (news.length) {
-      put('news', function (el) { $('span', el).textContent = news[0].title[L] + (news[0].extra ? ', ' + news[0].extra : ''); el.hidden = false; });
+      put('news', function (el) { $('span', el).textContent = news[0].title[L] + (news[0].extra ? ', ' + news[0].extra : ''); if (news[0].type === 'job') { el.href = 'careers.html#job-' + news[0].id; $('span', el).prepend(T('नौकरी: ', 'Job: ')); } el.hidden = false; });
+    }
+    if (told.length) {
       put('no-items', function (el) { el.hidden = true; });
-      var kind = { notice: T('सूचना', 'Notice'), camp: T('हेल्थ कैंप', 'Health camp'), job: T('नौकरी', 'Job') };
-      put('items', function (el) { news.forEach(function (n) { el.append(h('article', { class: 'card' }, [h('p', { class: 'spec' }, kind[n.type]), h('h2', {}, n.title[L]), n.extra ? h('p', {}, h('b', {}, n.extra)) : '', h('p', { class: 'pre' }, n.body[L])])); }); });
+      var kind = { notice: T('सूचना', 'Notice'), camp: T('हेल्थ कैंप', 'Health camp') };
+      put('items', function (el) { told.forEach(function (n) { el.append(h('article', { class: 'card' }, [h('p', { class: 'spec' }, kind[n.type]), h('h2', {}, n.title[L]), n.extra ? h('p', {}, h('b', {}, n.extra)) : '', h('p', { class: 'pre' }, n.body[L])])); }); });
+    }
+    if (jobs.length) {
+      put('no-jobs', function (el) { el.hidden = true; });
+      put('jobs', function (el) {
+        jobs.forEach(function (j) {
+          var facts = [j.qual[L] && T('योग्यता: ', 'Qualification: ') + j.qual[L], j.need[L] && T('अनुभव: ', 'Experience: ') + j.need[L], j.posts && T('पद: ', 'Posts: ') + j.posts, j.extra && T('वेतन: ', 'Pay: ') + j.extra, j.last && T('आख़िरी तारीख़: ', 'Last date: ') + fullDay(j.last)].filter(Boolean);
+          el.append(h('article', { class: 'card', id: 'job-' + j.id }, [j.kind[L] ? h('p', { class: 'spec' }, j.kind[L]) : '', h('h3', {}, j.title[L]), facts.length ? ticks(facts) : '', j.body[L] ? h('p', { class: 'pre' }, j.body[L]) : '', h('a', { class: 'btn main', href: 'job-apply.html?post=' + j.id, 'aria-label': j.title[L] + ': ' + T('आवेदन करें', 'Apply') }, T('आवेदन करें', 'Apply'))]));
+        });
+        var to = /^#job-\d+$/.test(location.hash) && $(location.hash); if (to) to.scrollIntoView();
+      });
+      var want = $('.apply [name=post]'), asked = new URLSearchParams(location.search).get('post');
+      if (want) { jobs.slice().reverse().forEach(function (j) { want.prepend(h('option', { value: j.id }, j.title[L])); }); want.value = jobs.some(function (j) { return String(j.id) === asked; }) ? asked : ''; }
     }
     if (d.message[L]) put('message', function (el) { $('blockquote', el).textContent = d.message[L]; $('.spec', el).textContent = d.messageBy[L]; el.hidden = false; });
 
@@ -300,8 +314,55 @@
     });
   }
 
+  // Shows or clears the message under a field
+  var mark = function (el, good, id, text) {
+    var msg = document.getElementById(id);
+    if (good) { if (msg) msg.remove(); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); return true; }
+    if (!msg) { msg = h('p', { id: id, class: 'err' }); (el.closest('label') || el).after(msg); }
+    msg.textContent = text;
+    el.setAttribute('aria-invalid', 'true');
+    el.setAttribute('aria-describedby', id);
+    return false;
+  };
+
+  // Job application, with an optional CV
+  var job = $('.apply');
+  if (job) {
+    var j = job.elements, say = $('.status', job);
+    var fine = {
+      name: function () { return j.name.value.trim().length > 1; },
+      phone: function () { return !!digits(j.phone.value); },
+      qual: function () { return !!j.qual.value.trim(); },
+      cv: function () { var x = j.cv.files[0]; return !x || (x.size <= 5242880 && (/^(application\/pdf|image\/(jpeg|png|webp))$/.test(x.type) || /\.pdf$/i.test(x.name))); },
+      consent: function () { return j.consent.checked; }
+    };
+    var look = function (k) { return mark(j[k], fine[k](), 'j-' + k + '-e', j[k].dataset.err); };
+    Object.keys(fine).forEach(function (k) { j[k].addEventListener(k === 'cv' ? 'change' : 'input', function () { if (k === 'cv' || j[k].hasAttribute('aria-invalid')) look(k); }); });
+    job.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var bad = Object.keys(fine).filter(function (k) { return !look(k); }), b = $('button[type=submit]', job);
+      if (bad.length) { j[bad[0]].focus(); return; }
+      var data = new FormData(job); data.set('phone', digits(j.phone.value)); data.set('lang', en ? 'en' : 'hi');
+      if (!j.cv.files.length) data.delete('cv');
+      b.disabled = true; say.textContent = T('भेजा जा रहा है…', 'Sending…');
+      var other = function () {
+        var text = [T('नौकरी के लिए आवेदन, Noble Care Hospital', 'Job application, Noble Care Hospital'), T('पद: ', 'Post: ') + j.post.selectedOptions[0].textContent, T('नाम: ', 'Name: ') + j.name.value.trim(), T('मोबाइल: ', 'Mobile: ') + digits(j.phone.value), T('योग्यता: ', 'Qualification: ') + j.qual.value.trim(), T('अनुभव: ', 'Experience: ') + j.exp.selectedOptions[0].textContent].join('\n');
+        b.disabled = false; say.replaceChildren(T('अभी भेजा नहीं जा सका। ', 'Could not send just now. '), h('a', { href: 'https://wa.me/' + job.dataset.wa + '?text=' + encodeURIComponent(text) }, T('WhatsApp पर भेजें', 'Send on WhatsApp')));
+      };
+      fetch(api + 'apply.php', { method: 'POST', body: data }).then(function (r) { return r.json(); }).then(function (r) {
+        if (r.ok) {
+          var done = h('div', { class: 'form done', tabindex: '-1' }, [h('h2', {}, T('आवेदन अस्पताल पहुँच गया', 'Your application has reached the hospital')), h('p', {}, T('पद: ', 'Post: ') + j.post.selectedOptions[0].textContent), h('p', {}, T('बात आगे बढ़ने पर अस्पताल आपके मोबाइल ' + digits(j.phone.value) + ' पर फ़ोन करेगा।', 'If your application moves ahead, the hospital will call you on ' + digits(j.phone.value) + '.')), h('a', { class: 'btn line', href: 'careers.html' }, T('बाकी पद देखें', 'See other openings'))]);
+          job.replaceWith(done); done.focus(); return;
+        }
+        if (fine[r.error]) { b.disabled = false; say.textContent = ''; mark(j[r.error], false, 'j-' + r.error + '-e', j[r.error].dataset.err); j[r.error].focus(); return; }
+        if (r.error === 'closed' || r.error === 'busy') { b.disabled = false; say.textContent = r.error === 'closed' ? T('यह पद अब बंद हो गया है। दूसरा पद या "कोई भी सही पद" चुनें।', 'This opening has closed. Choose another post or "Any suitable post".') : tell('busy'); return; }
+        other();
+      }).catch(other);
+    });
+  }
+
   // Appointment form: goes to the hospital panel when booking is on, otherwise opens WhatsApp with the details typed in
-  var form = $('.form'), openBooking = function () {};
+  var form = $('.form:not(.apply)'), openBooking = function () {};
   if (!form) return;
   var f = form.elements, slotBox = $('.slot', form), online = false, day = '';
   f.date.min = today;
@@ -315,13 +376,8 @@
     consent: function () { return !online || f.consent.checked; }
   };
   var check = function (k) {
-    var el = f[k], good = ok[k](), id = (el.id || 'f' + k) + '-e', msg = document.getElementById(id);
-    if (good) { if (msg) msg.remove(); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); return true; }
-    if (!msg) { msg = h('p', { id: id, class: 'err' }); (el.closest('label') || el).after(msg); }
-    msg.textContent = k === 'date' && f.date.value && NODAY[day] ? NODAY[day][L] : el.dataset.err;
-    el.setAttribute('aria-invalid', 'true');
-    el.setAttribute('aria-describedby', id);
-    return false;
+    var el = f[k];
+    return mark(el, ok[k](), (el.id || 'f' + k) + '-e', k === 'date' && f.date.value && NODAY[day] ? NODAY[day][L] : el.dataset.err);
   };
   var ALL = ['name', 'phone', 'date', 'consent'];
   // Clear an error while typing, not on blur: a message vanishing on blur moves the button from under the tap

@@ -38,3 +38,6 @@
 - `api/content.json` अपने आप बनती है। `health.mjs` में बीमारियाँ, लेख और इमरजेंसी गाइड हैं।
 - छापने के लिए: `print/qr-poster.pdf` और `print/emergency-guide.pdf`
 - WhatsApp बॉट: `api/whatsapp.php` (Meta यहाँ मैसेज भेजता है) और `api/bot.php` (बातचीत)। पैनल में "WhatsApp बॉट" से चालू-बंद होता है। App secret इस repo में कभी नहीं। "Meta से जोड़ें" बटन messages और Subscribe webhooks दोनों चालू करता है।
+
+## नौकरी
+ख़ाली पद पैनल के "नौकरी" पेज से निकलते हैं (`admin/jobs.php`)। फ़ॉर्म `api/apply.php` पर जाता है। बायोडाटा `nch-data/cv/` में रहते हैं, वेबसाइट के फ़ोल्डर में नहीं, और 180 दिन बाद हट जाते हैं। अनुभव और काम के तरीके की सूची `_build/jobs.json` में है।

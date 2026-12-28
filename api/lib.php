@@ -71,6 +71,14 @@ function db(bool $create = false): ?PDO {
         PRAGMA user_version=4;');
         $p->exec('COMMIT');
     }
+    if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 5) {
+        $p->exec('BEGIN IMMEDIATE');
+        if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 5) $p->exec("
+        ALTER TABLE items ADD COLUMN more TEXT NOT NULL DEFAULT '';
+        CREATE TABLE IF NOT EXISTS applicants(id INTEGER PRIMARY KEY, created TEXT NOT NULL, item INTEGER NOT NULL, job TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, qual TEXT NOT NULL, exp TEXT NOT NULL, place TEXT NOT NULL, note TEXT NOT NULL, lang TEXT NOT NULL, cv TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new');
+        PRAGMA user_version=5;");
+        $p->exec('COMMIT');
+    }
     return $pdo = $p;
 }
 
@@ -85,7 +93,7 @@ function booking_on(): bool { return db() !== null && setting('booking') === '1'
 // schemes:{slug:{…}}, posts:{slug:{…}}, faqs:{id:{…}}, hide:[…]}.
 // 'site_draft' holds changes only the owner sees; 'site_live' is the number of the published version.
 // What the owner can hide: whole pages, and parts of the home page
-const SITE_PARTS_KEYS = ['pages' => ['schemes', 'packages', 'blog', 'faq', 'tools', 'notices', 'about'], 'home' => ['gallery', 'reviews']];
+const SITE_PARTS_KEYS = ['pages' => ['schemes', 'packages', 'blog', 'faq', 'tools', 'notices', 'jobs', 'about'], 'home' => ['gallery', 'reviews']];
 function base_content(): array { static $c = null; return $c ??= json_decode((string)file_get_contents(__DIR__ . '/content.json'), true); }
 function site_changes(string $which): array {
     if (!db()) return [];
@@ -251,8 +259,13 @@ function slots(string $slug, string $date, int $ignore = 0): array {
     return ['state' => 'open', 'slots' => array_keys($out)];
 }
 
-/** Bookings are kept for 180 days after the visit, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
-function purge(): void { q("DELETE FROM settings WHERE k LIKE 'wa_open_%' AND CAST(v AS INTEGER)<?", [time() - 90000]); q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
+/** Bookings are kept for 180 days after the visit and job applications for 180 days, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
+function purge(): void {
+    $old = date('Y-m-d', strtotime('-180 days'));
+    foreach (q("SELECT cv FROM applicants WHERE created<? AND cv<>''", [$old])->fetchAll(PDO::FETCH_COLUMN) as $f) drop_cv($f);
+    q('DELETE FROM applicants WHERE created<?', [$old]);
+    q("DELETE FROM settings WHERE k LIKE 'wa_open_%' AND CAST(v AS INTEGER)<?", [time() - 90000]); q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [$old]);
+}
 
 /** NCH-001, NCH-002 and so on. Call it only inside a write lock; a number is never used twice, even after its booking is deleted. */
 function new_ref(): string {
@@ -289,16 +302,53 @@ function book(array $a): array {
     } catch (Throwable $e) { try { db()->exec('ROLLBACK'); } catch (Throwable) {} throw $e; }
 }
 
-/** Tells reception that something is waiting. No name, number or illness goes by e-mail. */
-function notify(string $ref, array $a): void {
+/** An e-mail to the hospital. Nothing about a person goes in it, only that something is waiting. */
+function mail_hospital(string $subject, string $body): void {
     $to = setting('notify_email', HOSPITAL_EMAIL);
-    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
-    $d = any_doctor($a['doctor']);
-    $body = "वेबसाइट से नया अपॉइंटमेंट आया है।\n\nबुकिंग नंबर: $ref\nविभाग: " . (dept_name($a['dept']) ?: 'सलाह चाहिए') . "\nडॉक्टर: " . ($d ? $d['name'][0] : 'कोई भी')
-        . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\n" . (($a['status'] ?? 'new') === 'confirmed' ? 'यह अपने आप पक्का हो गया है। मरीज़ की जानकारी देखने के लिए:' : 'मरीज़ की जानकारी देखने और पक्का करने के लिए:') . "\nhttps://noblecarehospital.com/admin/\n";
-    @mail($to, '=?UTF-8?B?' . base64_encode("नया अपॉइंटमेंट $ref") . '?=', chunk_split(base64_encode($body)),
+    if (filter_var($to, FILTER_VALIDATE_EMAIL)) @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', chunk_split(base64_encode($body)),
         "From: Noble Care Hospital <no-reply@noblecarehospital.com>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64");
 }
+/** Tells reception that something is waiting. No name, number or illness goes by e-mail. */
+function notify(string $ref, array $a): void {
+    $d = any_doctor($a['doctor']);
+    mail_hospital("नया अपॉइंटमेंट $ref", "वेबसाइट से नया अपॉइंटमेंट आया है।\n\nबुकिंग नंबर: $ref\nविभाग: " . (dept_name($a['dept']) ?: 'सलाह चाहिए') . "\nडॉक्टर: " . ($d ? $d['name'][0] : 'कोई भी')
+        . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\n" . (($a['status'] ?? 'new') === 'confirmed' ? 'यह अपने आप पक्का हो गया है। मरीज़ की जानकारी देखने के लिए:' : 'मरीज़ की जानकारी देखने और पक्का करने के लिए:') . "\nhttps://noblecarehospital.com/admin/\n");
+}
+
+// ---- jobs ----
+/** The words for a choice in the job forms, such as kind 'full'. Empty for an unknown one. */
+function job_word(string $list, string $v, int $l = 0): string { foreach (base_content()['jobs'][$list] as $x) if ((string)$x[0] === $v) return $x[$l + 1]; return ''; }
+/** Draws an uploaded picture anew: fixes rotation, shrinks it and drops location data. Returns '' or what went wrong. */
+function redraw(string $from, string $to, int $side, int $pixels): string {
+    if (!extension_loaded('gd')) return 'gd';
+    $i = @getimagesize($from);
+    $open = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'][$i[2] ?? 0] ?? null;
+    if (!$i || !$open || !function_exists($open)) return 'type';
+    if ($i[0] * $i[1] > $pixels) return 'big';
+    ini_set('memory_limit', '512M');
+    $im = @$open($from);
+    if (!$im) return 'open';
+    $turn = $i[2] === IMAGETYPE_JPEG && function_exists('exif_read_data') ? ([3 => 180, 6 => 270, 8 => 90][@exif_read_data($from)['Orientation'] ?? 1] ?? 0) : 0;
+    $r = min(1, $side / max($i[0], $i[1]));
+    $w = max(1, (int)round($i[0] * $r)); $h = max(1, (int)round($i[1] * $r));
+    $o = imagecreatetruecolor($w, $h);
+    imagefill($o, 0, 0, imagecolorallocate($o, 255, 255, 255));
+    imagecopyresampled($o, $im, 0, 0, 0, 0, $w, $h, $i[0], $i[1]);
+    if ($turn) $o = imagerotate($o, $turn, 0);
+    if (!is_dir(dirname($to))) mkdir(dirname($to), 0700, true);
+    return imagejpeg($o, $to, 82) ? '' : 'save';
+}
+/** Stores a CV: a PDF as it is, a photo drawn anew. Returns the stored name, or '' when it is neither. */
+function keep_cv(string $tmp): string {
+    $dir = data_dir() . '/cv'; $n = bin2hex(random_bytes(10));
+    if (str_starts_with((string)file_get_contents($tmp, false, null, 0, 8), '%PDF-')) {
+        if (!is_dir($dir)) mkdir($dir, 0700, true);
+        return move_uploaded_file($tmp, "$dir/$n.pdf") ? "$n.pdf" : '';
+    }
+    return redraw($tmp, "$dir/$n.jpg", 2000, 40_000_000) === '' ? "$n.jpg" : '';
+}
+function cv_path(string $f): string { $p = data_dir() . '/cv/' . $f; return preg_match('/^[a-f0-9]{20}\.(pdf|jpg)$/', $f) && is_file($p) ? $p : ''; }
+function drop_cv(string $f): void { if (($p = cv_path($f)) !== '') @unlink($p); }
 
 // ---- WhatsApp message to the doctor ----
 const BOT_ACCOUNT = '1152582131138015';

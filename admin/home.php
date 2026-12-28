@@ -30,6 +30,7 @@ function clashes(): array {
 /** What needs the owner's hand: [icon, text, link, link text]. Only things that are really so. */
 function to_do(): array {
     $o = clashes(); $names = []; $docs = content()['doctors'];
+    if ($j = new_applicants()) $o[] = ['jobs', "नौकरी के $j नए आवेदन आए हैं।", 'jobs', 'देखें'];
     if (setting('site_draft') !== '') $o[] = ['site', 'वेबसाइट के कुछ बदलाव सेव हैं, पर डले नहीं हैं।', 'site', 'देखें'];
     if (!booking_on()) $o[] = ['alert', 'वेबसाइट से बुकिंग बंद है, मरीज़ का फ़ॉर्म WhatsApp पर जाता है।', 'settings', 'चालू करें'];
     $has = q('SELECT DISTINCT slug FROM shifts')->fetchAll(PDO::FETCH_COLUMN);

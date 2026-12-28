@@ -92,36 +92,20 @@ if (!$me) page('स्टाफ़ लॉगिन', '<form method="post" class=
 $owner = $me['role'] === 'owner';
 $slug = str('slug', 60) ?: (is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '');
 
-/** Re-encodes an uploaded photo: fixes rotation, shrinks it and drops location data. Returns the stored name. */
+/** Stores an uploaded photo. Returns its name. */
 function take_photo(string $key, string $back): string {
     $f = $_FILES[$key] ?? null;
     if (!$f || !is_string($f['tmp_name'] ?? null) || $f['error'] === UPLOAD_ERR_NO_FILE) go($back, 'पहले फ़ोटो चुनें।', true);
     if ($f['error'] !== UPLOAD_ERR_OK) go($back, 'फ़ोटो अपलोड नहीं हुई। शायद फ़ाइल बहुत बड़ी है।', true);
-    if (!extension_loaded('gd')) go($back, 'Hostinger के PHP Configuration में gd extension चालू करें।', true);
-    $i = @getimagesize($f['tmp_name']);
-    $open = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'][$i[2] ?? 0] ?? null;
-    if (!$i || !$open || !function_exists($open)) go($back, 'सिर्फ़ JPG, PNG या WebP फ़ोटो चलेगी। iPhone की HEIC फ़ोटो को पहले JPG में बदलें।', true);
-    if ($i[0] * $i[1] > 50_000_000) go($back, 'फ़ोटो 50 मेगापिक्सेल से छोटी रखें।', true);
-    ini_set('memory_limit', '512M');
-    $im = @$open($f['tmp_name']);
-    if (!$im) go($back, 'यह फ़ोटो खुल नहीं रही। दूसरी चुनें।', true);
-    $turn = $i[2] === IMAGETYPE_JPEG && function_exists('exif_read_data') ? ([3 => 180, 6 => 270, 8 => 90][@exif_read_data($f['tmp_name'])['Orientation'] ?? 1] ?? 0) : 0;
-    $r = min(1, 1600 / max($i[0], $i[1]));
-    $w = max(1, (int)round($i[0] * $r)); $h = max(1, (int)round($i[1] * $r));
-    $o = imagecreatetruecolor($w, $h);
-    imagefill($o, 0, 0, imagecolorallocate($o, 255, 255, 255));
-    imagecopyresampled($o, $im, 0, 0, 0, 0, $w, $h, $i[0], $i[1]);
-    if ($turn) $o = imagerotate($o, $turn, 0);
-    $dir = data_dir() . '/photos';
-    if (!is_dir($dir)) mkdir($dir, 0700, true);
     $name = bin2hex(random_bytes(10)) . '.jpg';
-    if (!imagejpeg($o, "$dir/$name", 82)) go($back, 'फ़ोटो सेव नहीं हुई।', true);
+    $err = redraw($f['tmp_name'], data_dir() . '/photos/' . $name, 1600, 50_000_000);
+    if ($err !== '') go($back, ['gd' => 'Hostinger के PHP Configuration में gd extension चालू करें।', 'type' => 'सिर्फ़ JPG, PNG या WebP फ़ोटो चलेगी। iPhone की HEIC फ़ोटो को पहले JPG में बदलें।', 'big' => 'फ़ोटो 50 मेगापिक्सेल से छोटी रखें।', 'open' => 'यह फ़ोटो खुल नहीं रही। दूसरी चुनें।', 'save' => 'फ़ोटो सेव नहीं हुई।'][$err], true);
     return $name;
 }
 function drop_photo(string $f): void { if (preg_match('/^[a-f0-9]{20}\.jpg$/', $f)) @unlink(data_dir() . '/photos/' . $f); }
 function web_url(string $k): string { $v = str($k, 500); return $v === '' || (filter_var($v, FILTER_VALIDATE_URL) && str_starts_with($v, 'https://')) ? $v : go('p=settings', 'लिंक https:// से शुरू होना चाहिए।', true); }
 
-const ITEM_TYPES = ['notice' => 'सूचना', 'camp' => 'हेल्थ कैंप', 'job' => 'नौकरी', 'package' => 'हेल्थ पैकेज', 'review' => 'Google रिव्यू'];
+const ITEM_TYPES = ['notice' => 'सूचना', 'camp' => 'हेल्थ कैंप', 'package' => 'हेल्थ पैकेज', 'review' => 'Google रिव्यू'];
 
 // ---- actions ----
 if ($do !== '') {
@@ -202,6 +186,7 @@ if ($do !== '') {
     if (!$owner) go('p=home', 'यह काम सिर्फ़ मालिक वाले लॉगिन से होगा।', true);
 
     if (str_starts_with($do, 'site') || $do === 'backup') { require __DIR__ . '/site.php'; site_action($do, $slug); go('p=site'); }
+    if (in_array($do, ['job', 'jobdel', 'appl', 'appldel'], true)) { require __DIR__ . '/jobs.php'; job_action($do, $id); }
     if ($do === 'delappt') { $r = q('SELECT ref FROM appts WHERE id=?', [$id])->fetchColumn(); q('DELETE FROM appts WHERE id=?', [$id]); audit("$r हमेशा के लिए हटाया"); go('p=appts', 'हटा दिया गया।'); }
     if ($do === 'doctor') {
         if (!panel_doctor($slug)) go('p=doctors');
@@ -315,7 +300,7 @@ if ($do !== '') {
         if ($until !== '' && !is_date($until)) go($back, 'तारीख़ ठीक से भरें।', true);
         if ($type === 'review' && !in_array($extra, ['1', '2', '3', '4', '5'], true)) go($back, 'रिव्यू में 1 से 5 तक रेटिंग लिखें।', true);
         if ($id) {
-            if (!q('SELECT 1 FROM items WHERE id=?', [$id])->fetchColumn()) go('p=items', 'यह चीज़ पहले ही हट चुकी है।', true);
+            if (!q('SELECT 1 FROM items WHERE id=? AND type<>\'job\'', [$id])->fetchColumn()) go('p=items', 'यह चीज़ पहले ही हट चुकी है।', true);
             q('UPDATE items SET type=?, title_hi=?, title_en=?, body_hi=?, body_en=?, extra=?, until=? WHERE id=?', [$type, str('title_hi', 150), str('title_en', 150), str('body_hi', 3000), str('body_en', 3000), $extra, $until, $id]);
             audit(ITEM_TYPES[$type] . ' बदला: ' . str('title_hi', 60)); go('p=items', 'बदल गया। वेबसाइट पर एक-दो मिनट में दिखेगा।');
         }
@@ -396,5 +381,6 @@ function wa_doctor_text(array $a): string {
 if (in_array($p, ['home', 'ping', 'slots', 'print', 'patient', 'stats'], true)) require __DIR__ . '/home.php';
 if ($p === 'appts' || $p === 'csv') require __DIR__ . '/appts.php';
 if (in_array($p, ['site', 'sitecontact', 'sitedoc', 'sitedept', 'sitefaqs', 'sitefaq', 'siteschemes', 'sitescheme', 'siteposts', 'sitepost', 'sitehide'], true)) { require __DIR__ . '/site.php'; text_page($p, $slug); site_page($p, $slug); }
+if (in_array($p, ['jobs', 'job', 'cv'], true)) { require __DIR__ . '/jobs.php'; job_page($p); }
 require __DIR__ . '/pages.php';
 go('p=home');

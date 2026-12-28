@@ -213,7 +213,7 @@ function make_backup(): never {
         foreach (glob("$dir/photos/*.jpg") ?: [] as $f) { $z->addFile($f, "$name/photos/" . basename($f)); $z->setCompressionName("$name/photos/" . basename($f), ZipArchive::CM_STORE); }
         $o = fopen('php://temp', 'w+'); write_csv($o, q('SELECT * FROM appts ORDER BY id')); rewind($o);
         $z->addFromString("$name/appointments.csv", stream_get_contents($o));
-        $z->addFromString("$name/READ-ME.txt", "\xEF\xBB\xBFNoble Care Hospital का बैकअप, " . date('d-m-Y, g:i A') . "\r\n\r\nappointments.csv: सारे अपॉइंटमेंट, Excel में खुलेगा।\r\nhospital.sqlite: पैनल का पूरा डेटा।\r\nphotos: वेबसाइट की फ़ोटो।\r\n\r\nइसमें मरीज़ों के नाम और नंबर हैं, इसे सुरक्षित रखें।\r\nसुरक्षा के लिए पासवर्ड और WhatsApp की key इसमें नहीं हैं।\r\n");
+        $z->addFromString("$name/READ-ME.txt", "\xEF\xBB\xBFNoble Care Hospital का बैकअप, " . date('d-m-Y, g:i A') . "\r\n\r\nappointments.csv: सारे अपॉइंटमेंट, Excel में खुलेगा।\r\nhospital.sqlite: पैनल का पूरा डेटा।\r\nphotos: वेबसाइट की फ़ोटो।\r\nनौकरी के आवेदन hospital.sqlite में हैं, पर साथ लगे बायोडाटा नहीं।\r\n\r\nइसमें मरीज़ों के नाम और नंबर हैं, इसे सुरक्षित रखें।\r\nसुरक्षा के लिए पासवर्ड और WhatsApp की key इसमें नहीं हैं।\r\n");
         if (!$z->close()) throw new RuntimeException('zip close');
     } catch (Throwable $e) { error_log('nch: backup: ' . $e->getMessage()); go('p=site', 'बैकअप नहीं बन पाया। शायद Hostinger पर जगह भर गई है।', true); }
     set_setting('backup_at', date('Y-m-d H:i:s')); audit('बैकअप डाउनलोड किया');
@@ -275,6 +275,6 @@ function site_page(string $p, string $slug): void {
         $l .= '</ul>';
     }
     $at = setting('backup_at');
-    $h .= card('पुराना वापस लाएँ', $l, '', 'history', 'old') . card('बैकअप', '<p>अपॉइंटमेंट, OPD का समय, सूचनाएँ, फ़ोटो और वेबसाइट के बदलाव एक ZIP फ़ाइल में आते हैं। हर महीने एक बार लें। इसमें मरीज़ों के नाम और नंबर होते हैं, इसे किसी को न भेजें।</p><form method="post" class="gap">' . act('backup') . '<button class="btn main">' . ic('download') . 'बैकअप डाउनलोड करें</button></form><p class="gap"><small>' . ($at !== '' ? 'पिछला बैकअप: ' . date('d-m-Y, g:i A', strtotime($at)) : 'अभी तक कोई बैकअप नहीं लिया।') . '</small></p>', '', 'download', 'backup') . '</div></div>';
+    $h .= card('पुराना वापस लाएँ', $l, '', 'history', 'old') . card('बैकअप', '<p>अपॉइंटमेंट, OPD का समय, सूचनाएँ, फ़ोटो और वेबसाइट के बदलाव एक ZIP फ़ाइल में आते हैं। नौकरी के आवेदन के साथ आए बायोडाटा इसमें नहीं आते। हर महीने एक बार लें। इसमें मरीज़ों के नाम और नंबर होते हैं, इसे किसी को न भेजें।</p><form method="post" class="gap">' . act('backup') . '<button class="btn main">' . ic('download') . 'बैकअप डाउनलोड करें</button></form><p class="gap"><small>' . ($at !== '' ? 'पिछला बैकअप: ' . date('d-m-Y, g:i A', strtotime($at)) : 'अभी तक कोई बैकअप नहीं लिया।') . '</small></p>', '', 'download', 'backup') . '</div></div>';
     page('वेबसाइट बदलें', $h, 'site', 'पहले सेव करें, फिर देखकर वेबसाइट पर डालें', '<a class="btn line sm" href="../" target="_blank">' . ic('ext') . 'वेबसाइट खोलें</a>');
 }
