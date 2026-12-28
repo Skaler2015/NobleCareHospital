@@ -14,11 +14,12 @@ try {
     require __DIR__ . '/api/lib.php';
     require __DIR__ . '/api/web.php';
     $look = previewing();
-    if ($look || site_changes('live')) {
+    // Pages of the accepted schemes exist only here: which ones are accepted is set in the panel
+    if ($look || site_changes('live') || (($xml || preg_match('#^(en/)?schemes/#', $path)) && active_schemes(content()))) {
         $c = $look ? draft_content() : content();
         $new = $xml ? web_sitemap((string)$out, $c) : web_page($path, $c);
-        // A doctor who left: the old address leads to the list of doctors
-        if ($new === null && preg_match('#^((?:en/)?)(doctors|departments)/#', $path, $m)) { $to = "/$m[1]$m[2].html"; $out = null; }
+        // A doctor who left or a hidden page: the old address leads to the list or the home page
+        if ($new === null && ($to = web_moved($path, $c)) !== '') $out = null;
         elseif ($new !== null) $out = $new;
     }
 } catch (Throwable $e) {
@@ -26,7 +27,7 @@ try {
     if ($look) $out = '<!DOCTYPE html><meta charset="UTF-8"><title>गड़बड़ी</title><body><p>यह पेज बदलाव के साथ नहीं बन पाया। वेबसाइट पर पुराना पेज चल रहा है।</p>';
 }
 header('X-Content-Type-Options: nosniff');
-if ($to !== '' && !is_file(__DIR__ . $to)) $to = '';
+if ($to !== '' && !is_file(__DIR__ . $to . (str_ends_with($to, '/') ? 'index.html' : ''))) $to = '';
 if ($to !== '') { header('Cache-Control: no-store'); header("Location: $to", true, 302); exit; }
 if ($out === null) {
     http_response_code(404);

@@ -81,8 +81,11 @@ function booking_on(): bool { return db() !== null && setting('booking') === '1'
 
 // ---- doctors, departments and contact details ----
 // The website as built is in content.json (made by _build/build.mjs). What the owner changes in
-// the panel is kept apart, as a small list of changes: {contact:{…}, depts:{slug:{…}}, doctors:{slug:{…}}}.
+// the panel is kept apart, as a small list of changes: {contact:{…}, depts:{slug:{…}}, doctors:{slug:{…}},
+// schemes:{slug:{…}}, posts:{slug:{…}}, faqs:{id:{…}}, hide:[…]}.
 // 'site_draft' holds changes only the owner sees; 'site_live' is the number of the published version.
+// What the owner can hide: whole pages, and parts of the home page
+const SITE_PARTS_KEYS = ['pages' => ['schemes', 'packages', 'blog', 'faq', 'tools', 'notices', 'about'], 'home' => ['gallery', 'reviews']];
 function base_content(): array { static $c = null; return $c ??= json_decode((string)file_get_contents(__DIR__ . '/content.json'), true); }
 function site_changes(string $which): array {
     if (!db()) return [];
@@ -103,7 +106,7 @@ function merge_content(array $c, array $ch): array {
     $depts = $c['departments'];
     foreach ($ch['depts'] ?? [] as $slug => $d) if (!empty($d['new'])) $depts[] = ['slug' => $slug] + $d + ['emergency' => false];
     foreach ($depts as $d) {
-        $d = array_replace($d, $ch['depts'][$d['slug']] ?? []);
+        $d = array_replace($d, $ch['depts'][$d['slug']] ?? []) + ['article' => ['', '']];
         $d['intro'] = str_replace('{phone}', $h['phone'], $d['intro']);
         if ($d['facility']) $fac[] = $d; else $care[] = $d;
     }
@@ -116,7 +119,24 @@ function merge_content(array $c, array $ch): array {
         $d = array_replace($d, $ch['doctors'][$d['slug']] ?? []);
         if (!empty($d['gone']) || !isset($known[$d['dept']])) $gone[] = $d; else $docs[] = $d;
     }
-    return ['hospital' => $h, 'departments' => $depts, 'depts' => array_map(fn($d) => $d['name'], $known), 'doctors' => $docs, 'gone' => $gone] + $c;
+    // Schemes, health articles (newest first) and questions
+    $lay = function (array $all, array $ch, bool $first): array {
+        $new = []; foreach ($ch as $slug => $d) if (!empty($d['new'])) $new[] = ['slug' => $slug] + $d;
+        $here = $gone = [];
+        foreach ($first ? array_merge(array_reverse($new), $all) : array_merge($all, $new) as $d) { $d = array_replace($d, $ch[$d['slug']] ?? []); if (empty($d['gone'])) $here[] = $d; else $gone[] = $d; }
+        return [$here, $gone];
+    };
+    [$schemes] = $lay($c['schemes'], $ch['schemes'] ?? [], false);
+    [$posts, $postsGone] = $lay($c['posts'], $ch['posts'] ?? [], true);
+    foreach ($posts as &$b) { $b['en'] = $b['title'][1] !== ''; if (!isset($known[$b['dept']])) $b['dept'] = ''; }
+    unset($b);
+    $faqs = $faqsGone = [];
+    foreach ($c['faqs'] as $g) {
+        foreach ($ch['faqs'] ?? [] as $id => $d) if (!empty($d['new']) && $d['group'] === $g['id']) $g['items'][] = ['id' => $id] + $d;
+        $keep = []; foreach ($g['items'] as $i) { $i = array_replace($i, $ch['faqs'][$i['id']] ?? []); if (empty($i['gone'])) $keep[] = $i; else $faqsGone[] = $i; }
+        $faqs[] = ['items' => $keep] + $g;
+    }
+    return ['schemes' => $schemes, 'posts' => $posts, 'postsGone' => $postsGone, 'faqs' => $faqs, 'faqsGone' => $faqsGone, 'hide' => $ch['hide'] ?? [], 'hospital' => $h, 'departments' => $depts, 'depts' => array_map(fn($d) => $d['name'], $known), 'doctors' => $docs, 'gone' => $gone] + $c;
 }
 /** True while the owner is looking at unpublished changes: a random key in the cookie, its hash and end time here. */
 function previewing(): bool {
@@ -129,6 +149,12 @@ function previewing(): bool {
 }
 /** What everybody sees now. */
 function content(): array { static $c = null; return $c ??= merge_content(base_content(), site_changes('live')); }
+/** Schemes ticked in the panel. One that is not on the website yet counts as ticked, so its preview is complete. */
+function active_schemes(array $c): array {
+    if (!db()) return [];
+    $on = explode(',', setting('schemes')); $live = array_column(content()['schemes'], 'slug');
+    return array_values(array_filter($c['schemes'], fn($s) => in_array($s['slug'], $on, true) || !in_array($s['slug'], $live, true)));
+}
 /** The same with the owner's unpublished changes. */
 function draft_content(): array { return merge_content(base_content(), site_changes('draft')); }
 function find_doctor(array $c, string $slug): ?array { foreach ($c['doctors'] as $d) if ($d['slug'] === $slug) return $d; return null; }

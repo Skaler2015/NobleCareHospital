@@ -204,7 +204,7 @@ export const checkups = [
 // {docs:विभाग-का-slug} की जगह उस विभाग के डॉक्टरों के नाम, {depts:care} और {depts:facility} की जगह विभागों के नाम।
 export const faqs = [
   { title: ['पता और समय', 'Location and hours'], items: [
-    [['अस्पताल कहाँ है?', 'Where is the hospital?'], ['Noble Care Hospital सीकर में बस डिपो तिराहा पर है। संपर्क पेज पर नक्शा और रास्ता देखने का बटन है।', 'Noble Care Hospital is at Bus Depot Tiraha, Sikar. The contact page has a map and a directions button.']],
+    [['अस्पताल कहाँ है?', 'Where is the hospital?'], ['Noble Care Hospital सीकर में {place} पर है। संपर्क पेज पर नक्शा और रास्ता देखने का बटन है।', 'Noble Care Hospital is at {place}, Sikar. The contact page has a map and a directions button.']],
     [['क्या इमरजेंसी 24 घंटे खुली है?', 'Is the emergency department open 24 hours?'], ['हाँ, इमरजेंसी हफ़्ते के सातों दिन, 24 घंटे चालू है। इमरजेंसी के मरीज़ों के लिए फ़ार्मेसी भी 24×7 खुली है।', 'Yes. The emergency department is open 24 hours a day, seven days a week. The pharmacy is also open 24×7 for emergency patients.']],
     [['OPD का समय क्या है?', 'What are the OPD hours?'], '{opd}'],
     [['फ़ोन और WhatsApp नंबर क्या हैं?', 'What are the phone and WhatsApp numbers?'], ['फ़ोन {tel} और WhatsApp {wa}। इमरजेंसी में हमेशा फ़ोन करें, WhatsApp नहीं।', 'Phone {tel} and WhatsApp {wa}. In an emergency always call, do not send a WhatsApp message.']],
@@ -241,7 +241,7 @@ export const faqs = [
     [['क्या इलाज से पहले ख़र्च का अंदाज़ा मिल सकता है?', 'Can I get an estimate before treatment?'], ['भर्ती या ऑपरेशन से पहले रिसेप्शन पर अनुमानित ख़र्च ज़रूर पूछें, और यह भी कि योजना में क्या शामिल नहीं है।', 'Before an admission or operation, ask reception for an estimate and for anything your scheme does not cover.']],
     [['कार्ड साथ न हो तो क्या इमरजेंसी में आ सकते हैं?', 'Can I come in an emergency without my card?'], ['इमरजेंसी में काग़ज़ के लिए न रुकें, सीधे आएँ। परिवार का कोई सदस्य कार्ड बाद में ला सकता है, पर योजना के लिए समय सीमा रिसेप्शन पर पूछ लें।', 'Do not wait for papers in an emergency, come straight in. A relative can bring the card later, but ask reception about the time limit for your scheme.']],
   ] },
-  { title: ['इमरजेंसी में क्या करें', 'What to do in an emergency'], items: [
+  { title: ['इमरजेंसी में क्या करें', 'What to do in an emergency'], locked: true, items: [
     [['सीने में तेज़ दर्द हो तो क्या करें?', 'What should I do about severe chest pain?'], ['मरीज़ को बैठाएँ, चलने न दें, और तुरंत {tel} पर कॉल करें। मरीज़ ख़ुद गाड़ी न चलाए।', 'Seat the patient, do not let them walk, and call {tel} at once. The patient must not drive.']],
     [['हड्डी टूटने का शक हो तो क्या करें?', 'What should I do if a bone may be broken?'], ['अंग को उसी हालत में सहारा दें, सीधा करने या मालिश करने की कोशिश न करें। गर्दन या पीठ में चोट हो तो मरीज़ को न हिलाएँ और सरकारी एम्बुलेंस 108 को कॉल करें।', 'Support the limb as it is. Do not try to straighten or massage it. If the neck or back is injured, do not move the patient and call the government ambulance on 108.']],
     [['लकवे के लक्षण कैसे पहचानें?', 'How do I recognise a stroke?'], ['चेहरा एक तरफ़ लटकना, एक हाथ न उठना, बोली लड़खड़ाना। इनमें से एक भी दिखे तो समय देखें और तुरंत कॉल करें।', 'A face drooping on one side, one arm that will not lift, slurred speech. If you see even one, note the time and call immediately.']],

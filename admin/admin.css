@@ -75,6 +75,9 @@ a.tile:hover { border-color: var(--teal); transform: translateY(-2px); }
 .tla { line-height: 1.3; font-weight: 700; }
 .tile > b { grid-column: 1 / -1; margin-top: 8px; font-size: 2.3rem; line-height: 1.15; }
 .tile > small { grid-column: 1 / -1; }
+.jump .tile { padding: 14px; } .jump .tla small { display: block; font-weight: 400; }
+.tag.mute { background: var(--page); color: var(--soft); }
+.fmt { display: flex; gap: 8px; margin: 4px 0 8px; } .fmt button { min-height: 40px; padding: 4px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--page); color: var(--teal); } .fmt button:hover { border-color: var(--teal); }
 .tile.hot { background: var(--amber-bg); border-color: #E3B04B; } .tile.hot .tic { background: #F6C453; color: #3B2600; } .tile.hot small { color: var(--amber); }
 
 /* Home */

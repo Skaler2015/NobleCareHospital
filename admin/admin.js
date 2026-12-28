@@ -49,6 +49,22 @@
   });
   $$('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
 
+  // Articles: buttons that turn the line under the cursor into a heading or a list line, and back
+  $$('textarea[data-rich]').forEach(function (a) {
+    var bar = document.createElement('div'); bar.className = 'fmt';
+    [['शीर्षक', '# '], ['सूची', '- ']].forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0];
+      b.addEventListener('click', function () {
+        var from = a.value.lastIndexOf('\n', a.selectionStart - 1) + 1, to = a.value.indexOf('\n', a.selectionEnd); if (to < 0) to = a.value.length;
+        var part = a.value.slice(from, to).split('\n'), on = part.every(function (l) { return !l.trim() && part.length > 1 || l.indexOf(x[1]) === 0; });
+        var now = part.map(function (l) { var t = l.replace(/^\s*(#+|[-•*])\s+/, ''); return on || (!l.trim() && part.length > 1) ? t : x[1] + t; }).join('\n');
+        a.focus(); a.setRangeText(now, from, to, part.length > 1 ? 'select' : 'end');
+      });
+      bar.append(b);
+    });
+    a.before(bar);
+  });
+
   // Show what is typed in a password box
   $$('input[type=password]').forEach(function (i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'peek'; b.textContent = 'दिखाएँ';

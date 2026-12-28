@@ -79,8 +79,21 @@ const bare = (s) => s.slice(1, -1);
 const pair = (v) => [tk(v + '.0'), tk(v + '.1')];
 const isTk = (v) => typeof v === 'string' && v.startsWith(O);
 const markDoc = (v) => ({ slug: tk(v + '.slug'), dept: tk(v + '.dept'), name: pair(v + '.name'), speciality: pair(v + '.speciality') });
-const markTexts = (v) => ({ name: pair(v + '.name'), line: pair(v + '.line'), intro: pair(v + '.intro'), urgent: pair(v + '.urgent'), bring: pair(v + '.bring'), signs: { each: v + '.signs' }, kw: tk(v + '.kw') });
+const markTexts = (v) => ({ name: pair(v + '.name'), line: pair(v + '.line'), intro: pair(v + '.intro'), urgent: pair(v + '.urgent'), bring: pair(v + '.bring'), signs: { each: v + '.signs' }, article: pair(v + '.article'), kw: tk(v + '.kw') });
+const markPost = (v) => ({ slug: tk(v + '.slug'), icon: tk('icon|' + v + '.icon'), dept: tk(v + '.dept'), tag: pair(v + '.tag'), title: pair(v + '.title'), desc: pair(v + '.desc'), body: { rich: v + '.body' } });
+const markScheme = (v) => ({ slug: tk(v + '.slug'), name: pair(v + '.name'), full: pair(v + '.full'), who: pair(v + '.who'), docs: { each: v + '.docs' } });
 const markDept = (v) => ({ slug: tk(v + '.slug'), icon: tk('icon|' + v + '.icon'), emergency: tk(v + '.emergency'), ...markTexts(v) });
+// Two answers depend on what is filled in data.mjs
+const special = {
+  '{opd}': H.opd ? [`OPD का समय ${H.opd[0]} है। डॉक्टर के हिसाब से समय बदल सकता है, इसलिए आने से पहले {tel} पर पूछ लें।`, `OPD hours are ${H.opd[1]}. Hours can differ by doctor, so check on {tel} before you come.`]
+    : ['हर डॉक्टर का समय अलग हो सकता है। आज कौन-से डॉक्टर कब मिलेंगे, यह {tel} पर पूछ लें। इमरजेंसी 24 घंटे चालू है।', 'Hours can differ for each doctor. Call {tel} to ask who is available and when. The emergency department is open 24 hours.'],
+  '{schemes}': schemes.length ? [`अभी मान्य: ${schemes.map((s) => s.name[0]).join(', ')}। अपने इलाज के लिए मान्यता {tel} पर पक्की कर लें।`, `Currently accepted: ${schemes.map((s) => s.name[1]).join(', ')}. Confirm cover for your treatment on {tel}.`]
+    : ['मान्य योजनाएँ समय-समय पर बदलती हैं। अपनी योजना का नाम {tel} या WhatsApp {wa} पर बताएँ, अस्पताल मान्यता की पुष्टि करेगा।', 'Accepted schemes change from time to time. Tell us the name of your scheme on {tel} or WhatsApp {wa} and the hospital will confirm.'],
+};
+const faqs = C.faqs.map((g) => ({ ...g, items: g.items.map(([q, a]) => [q, special[a] || a]) }));
+const code = (s) => crypto.createHash('md5').update(s).digest('hex').slice(0, 8);
+// An article as the panel shows it: "# " starts a heading, "- " a list line, everything else is a paragraph
+const asText = (body, l) => body.map(([k, v]) => (k === 'h' ? '# ' + v[l] : k === 'p' ? v[l] : v.map((i) => '- ' + i[l]).join('\n'))).join('\n\n');
 // Contact details are written out in many sentences, so they are found by their value
 const contactMarks = [['+91-1572-271272', 'h.intl'], [H.phoneLink.slice(4), 'h.tel'], [H.phone, 'h.phone'], [H.whatsappNumber, 'h.wan'], [H.whatsapp, 'h.wa'], [H.email, 'h.email'], [H.place[0], 'h.place.0'], [H.place[1], 'h.place.1'], [encodeURIComponent(H.place[1]), 'u|h.place.1']];
 const markContacts = (s, how = '') => contactMarks.reduce((x, [a, b]) => x.replaceAll(a, tk(how && !b.includes('|') ? how + '|' + b : b)), s);
@@ -101,8 +114,8 @@ function site(l, tpl = false) {
     return n.length ? n.join(', ') : T('नाम फ़ोन पर पूछें', 'please ask by phone');
   };
   const lists = (s) => s.replace(/\{((?:docs|depts):[a-z-]+)\}/g, (_, k) => (tpl ? names(k) : esc(names(k))));
-  const fill = (s) => (s.includes(O) ? s.replaceAll(O, O + 'fill|') : lists(esc(s).replaceAll('{tel}', tel).replaceAll('{wa}', waL).replaceAll('{mail}', `<a href="mailto:${H.email}">${H.email}</a>`)));
-  const plain = (s) => s.replaceAll('{tel}', H.phone).replaceAll('{wa}', H.whatsapp).replaceAll('{mail}', H.email).replace(/\{((?:docs|depts):[a-z-]+)\}/g, (_, k) => names(k));
+  const fill = (s) => (s.includes(O) ? s.replaceAll(O, O + 'fill|') : lists(esc(s).replaceAll('{tel}', tel).replaceAll('{wa}', waL).replaceAll('{place}', t(H.place)).replaceAll('{mail}', `<a href="mailto:${H.email}">${H.email}</a>`)));
+  const plain = (s) => s.replaceAll('{place}', t(H.place)).replaceAll('{tel}', H.phone).replaceAll('{wa}', H.whatsapp).replaceAll('{mail}', H.email).replace(/\{((?:docs|depts):[a-z-]+)\}/g, (_, k) => names(k));
   const waText = (msg) => `${WA}?text=${encodeURIComponent(msg)}`;
   const departments = tpl ? C.departments.map((d) => ({ ...d, ...markTexts('dept.' + d.slug) })) : C.departments.map((d) => ({ ...d, kw: deptWords[d.slug] || '' }));
   const dept = (slug) => (isTk(slug) ? markDept(bare(slug).replace(/dept$/, 'x')) : departments.find((d) => d.slug === slug));
@@ -113,19 +126,18 @@ function site(l, tpl = false) {
   const eachDoc = (fn, dep) => (tpl ? tk('each d docs' + (dep ? ':' + (isTk(dep) ? '@' + bare(dep) : dep) : '')) + fn(markDoc('d')) + tk('end') : D.doctors.filter((d) => !dep || d.dept === dep).map(fn).join(''));
   const eachDept = (kind, fn) => (tpl ? tk('each x depts:' + kind) + fn(markDept('x')) + tk('end') : departments.filter((d) => kind === 'all' || (kind === 'clinical' ? D.doctors.some((x) => x.dept === d.slug) : !!d.facility === (kind === 'facility'))).map(fn).join(''));
   const ifDocs = (dep, html) => (tpl ? wrap('docs:' + (isTk(dep) ? '@' + bare(dep) : dep), html) : D.doctors.some((d) => d.dept === dep) ? html : '');
+  const eachPost = (fn) => (tpl ? tk('each b posts:' + l) + fn(markPost('b')) + tk('end') : posts.map(fn).join(''));
+  const eachScheme = (fn) => (tpl ? tk('each z schemes') + fn(markScheme('z')) + tk('end') : C.schemes.map(fn).join(''));
+  const eachFaq = (head, fn) => (tpl ? tk('each g faqs:' + l) + head(pair('g.title')) + tk('each i g.items') + fn(pair('i.q'), pair('i.a')) + tk('end') + tk('end') : faqs.map((g) => head(g.title) + g.items.map(([q, a]) => fn(q, a)).join('')).join(''));
+  const ifShow = (part, html) => (tpl ? wrap('show.' + part, html) : html); // parts the owner can hide
   const ifSet = (v, html) => (v && v.each ? wrap(v.each, html) : isTk(v) ? wrap(bare(v), html) : v && v.length !== 0 ? html : '');
   const same = (a, b, html) => (isTk(a) ? wrap(bare(a) + '=' + (isTk(b) ? '@' + bare(b) : b), html) : a === b ? html : '');
   const n = (p) => esc(t(p));
-  const opdAnswer = H.opd ? T(`OPD का समय ${t(H.opd)} है। डॉक्टर के हिसाब से समय बदल सकता है, इसलिए आने से पहले {tel} पर पूछ लें।`, `OPD hours are ${t(H.opd)}. Hours can differ by doctor, so check on {tel} before you come.`)
-    : T('हर डॉक्टर का समय अलग हो सकता है। आज कौन-से डॉक्टर कब मिलेंगे, यह {tel} पर पूछ लें। इमरजेंसी 24 घंटे चालू है।', 'Hours can differ for each doctor. Call {tel} to ask who is available and when. The emergency department is open 24 hours.');
-  const schemeAnswer = schemes.length ? T(`अभी मान्य: ${schemes.map((s) => t(s.name)).join(', ')}। अपने इलाज के लिए मान्यता {tel} पर पक्की कर लें।`, `Currently accepted: ${schemes.map((s) => t(s.name)).join(', ')}. Confirm cover for your treatment on {tel}.`)
-    : T('मान्य योजनाएँ समय-समय पर बदलती हैं। अपनी योजना का नाम {tel} या WhatsApp {wa} पर बताएँ, अस्पताल मान्यता की पुष्टि करेगा।', 'Accepted schemes change from time to time. Tell us the name of your scheme on {tel} or WhatsApp {wa} and the hospital will confirm.');
-  const answer = (a) => (a === '{opd}' ? opdAnswer : a === '{schemes}' ? schemeAnswer : t(a));
 
   // ---- shared pieces ----
   const head = (n, sub, lvl = 2) => `<div class="head"><h${lvl}>${esc(n)}</h${lvl}>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
-  const nav = (p) => [['departments.html', U.depts], ['doctors.html', U.docs], ['schemes.html', U.schemes], ['health-packages.html', U.pack], ['health.html', ['सेहत', 'Health']], ['faq.html', U.faq], ['contact.html', U.contact]]
-    .map(([f, n]) => { const cur = p === base + f || p.startsWith(base + f.replace('.html', '/')) || (f === 'health.html' && /^(conditions\/|blog|tools|emergency-guide)/.test(p.slice(base.length))); return `<a href="${rel(p, base + f)}"${cur ? ' aria-current="page"' : ''}>${t(n)}</a>`; }).join('');
+  const nav = (p) => [['departments.html', U.depts], ['doctors.html', U.docs], ['schemes.html', U.schemes, 'schemes'], ['health-packages.html', U.pack, 'packages'], ['health.html', ['सेहत', 'Health']], ['faq.html', U.faq, 'faq'], ['contact.html', U.contact]]
+    .map(([f, n, part]) => { const cur = p === base + f || p.startsWith(base + f.replace('.html', '/')) || (f === 'health.html' && /^(conditions\/|blog|tools|emergency-guide)/.test(p.slice(base.length))); const a = `<a href="${rel(p, base + f)}"${cur ? ' aria-current="page"' : ''}>${t(n)}</a>`; return part ? ifShow(part, a) : a; }).join('');
   const logo = (p) => `<a class="logo" href="${rel(p, base + 'index.html')}"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0F766E"/><path d="M18 9h8v9h9v8h-9v9h-8v-9H9v-8h9z" fill="#fff"/></svg><span>Noble Care <b>Hospital</b></span></a>`;
   const arch = (img, alt, fallback, eager) => `<div class="arch">${img ? `<img src="${img}" alt="${esc(alt)}" width="800" height="1000" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}>` : fallback}</div>`;
   const docImg = (p, d) => has(`images/doctors/${d.slug}.jpg`) ? rel(p, `images/doctors/${d.slug}.jpg`) : null;
@@ -172,7 +184,7 @@ function site(l, tpl = false) {
 <div><dt>${icon('clock')}${T('समय', 'Hours')}</dt><dd>${T('इमरजेंसी: 24×7', 'Emergency: 24×7')}<br>${T('फ़ार्मेसी', 'Pharmacy')}: ${n(dept('pharmacy').line)}<br><span data-live="opd">OPD: ${H.opd ? t(H.opd) : T('फ़ोन पर पूछें', 'please call')}</span></dd></div></dl></div></section>`;
   const tick = (i) => `<li>${icon('check')}<span>${fill(t(i))}</span></li>`;
   const list = (items) => `<ul class="ticks">${items.each ? tk('each s ' + items.each) + tick(pair('s')) + tk('end') : items.map(tick).join('')}</ul>`;
-  const rich = (body) => body.map(([k, v]) => k === 'h' ? `<h2>${esc(t(v))}</h2>` : k === 'p' ? `<p>${fill(t(v))}</p>` : `<ul>${v.map((i) => `<li>${fill(t(i))}</li>`).join('')}</ul>`).join('\n');
+  const rich = (body) => body.rich ? tk(`rich|${body.rich}.${l}`) : body.map(([k, v]) => k === 'h' ? `<h2>${fill(t(v))}</h2>` : k === 'p' ? `<p>${fill(t(v))}</p>` : `<ul>${v.map((i) => `<li>${fill(t(i))}</li>`).join('')}</ul>`).join('\n');
   const searchBox = (p, q = false) => `<form class="find" action="${rel(p, base + 'search.html')}" role="search"><label class="sr" for="q">${T('तकलीफ़, डॉक्टर या विभाग खोजें', 'Search a problem, doctor or department')}</label><input id="q" name="q" type="search" autocomplete="off" placeholder="${T('जैसे घुटने का दर्द, ghutna, पथरी', 'For example knee pain, stone, BP')}"><button class="btn main">${icon('search')}<span>${t(U.search)}</span></button></form>`;
   const linkRow = (p, f, ic, a, b) => `<li><a class="dept" href="${rel(p, base + f)}">${icon(ic, 'big')}<span><b>${t(a)}</b><small>${t(b)}</small></span>${icon('arrow', 'go')}</a></li>`;
   const crumbs = (p, trail) => `<nav class="crumbs" aria-label="${T('आप यहाँ हैं', 'Breadcrumb')}"><a href="${rel(p, base + 'index.html')}">${t(U.home)}</a>${trail.map(([n, f]) => `<span aria-hidden="true">/</span>${f ? `<a href="${rel(p, base + f)}">${esc(n)}</a>` : `<span>${esc(n)}</span>`}`).join('')}</nav>`;
@@ -183,7 +195,8 @@ function site(l, tpl = false) {
   const add = (file, o) => {
     const p = base + file, alt = l ? file : 'en/' + file, hasForm = o.body.includes('id="appointment"');
     const bookHref = (hasForm ? '' : rel(p, base + 'index.html')) + '#appointment';
-    const ldText = o.ld ? JSON.stringify({ '@context': 'https://schema.org', '@graph': o.ld }).replace(/</g, '\\u003c') : '';
+    const ldText = o.ld ? JSON.stringify({ '@context': 'https://schema.org', '@graph': o.ld }).replace(/</g, '\\u003c').replace('"@@questions"', () => o.questions) : '';
+    const inEn = `<link rel="alternate" hreflang="en" href="${canon('en/' + file)}">\n`;
     const ld = o.ld ? `<script type="application/ld+json">${tpl ? markFilter(markContacts(ldText, 'j'), 'j') : ldText}</script>` : '';
     if (!o.noindex) pages.push(p);
     const html = `<!DOCTYPE html>
@@ -195,8 +208,7 @@ function site(l, tpl = false) {
 <meta name="description" content="${esc(o.desc)}">
 ${o.noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="canonical" href="${canon(p)}">
 <link rel="alternate" hreflang="hi" href="${canon(file)}">
-<link rel="alternate" hreflang="en" href="${canon('en/' + file)}">
-<link rel="alternate" hreflang="x-default" href="${canon(file)}">
+${o.onlyIf ? wrap(o.onlyIf, inEn) : inEn}<link rel="alternate" hreflang="x-default" href="${canon(file)}">
 <meta property="og:type" content="${o.article ? 'article' : 'website'}"><meta property="og:site_name" content="${H.name}"><meta property="og:locale" content="${T('hi_IN', 'en_IN')}">
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${canon(p)}"><meta property="og:image" content="${H.site}/images/og.png?v=${ver('images/og.png')}"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0F766E">
@@ -219,7 +231,7 @@ ${o.body}
 <footer><div class="wrap foot"><div>${logo(p)}<p>${t(H.address)}</p><p>${tel}<br>WhatsApp ${waL}<br><a href="mailto:${H.email}">${H.email}</a></p></div>
 <div><h2>${t(U.depts)}</h2>${eachDept('all', (d) => `<a href="${rel(p, `${base}departments/${d.slug}.html`)}">${n(d.name)}</a>`)}</div>
 <div><h2>${t(U.docs)}</h2>${eachDoc((d) => `<a href="${rel(p, `${base}doctors/${d.slug}.html`)}">${n(d.name)}</a>`)}</div>
-<div><h2>${T('और जानकारी', 'More')}</h2>${[['about.html', U.about], ['schemes.html', U.schemes], ['health-packages.html', U.pack], ['health.html', U.health], ['emergency-guide.html', U.guide], ['notices.html', U.notices], ['my-appointment.html', U.mine], ['faq.html', U.faq], ['contact.html', U.contact], ['privacy.html', U.privacy]].map(([f, n]) => `<a href="${rel(p, base + f)}">${t(n)}</a>`).join('')}</div></div>
+<div><h2>${T('और जानकारी', 'More')}</h2>${[['about.html', U.about, 'about'], ['schemes.html', U.schemes, 'schemes'], ['health-packages.html', U.pack, 'packages'], ['health.html', U.health], ['emergency-guide.html', U.guide], ['notices.html', U.notices, 'notices'], ['my-appointment.html', U.mine], ['faq.html', U.faq, 'faq'], ['contact.html', U.contact], ['privacy.html', U.privacy]].map(([f, n, part]) => { const a = `<a href="${rel(p, base + f)}">${t(n)}</a>`; return part ? ifShow(part, a) : a; }).join('')}</div></div>
 <div class="wrap legal"><p>© ${new Date().getFullYear()} ${H.name}, ${T('सीकर', 'Sikar')}</p><p>${T('यह जानकारी सामान्य समझ के लिए है, डॉक्टर की सलाह की जगह नहीं।', "Information here is general and does not replace a doctor's advice.")}</p></div></footer>
 <nav class="dock" aria-label="${T('तुरंत संपर्क', 'Quick contact')}"><a href="${H.phoneLink}">${icon('phone')}${T('कॉल', 'Call')}</a><a href="${WA}">${icon('whatsapp')}WhatsApp</a><a class="on" href="${bookHref}">${icon('calendar')}${t(U.bookShort)}</a></nav>
 <nav class="fabs" aria-label="${T('WhatsApp और ऊपर जाएँ', 'WhatsApp and back to top')}"><a href="${WA}" aria-label="${T('WhatsApp पर लिखें', 'Message on WhatsApp')}">${icon('whatsapp')}</a><button type="button" class="totop" aria-label="${T('ऊपर जाएँ', 'Back to top')}" hidden>${icon('up')}</button></nav>
@@ -254,16 +266,16 @@ ${o.body}
 <div class="cta"><a class="btn main" href="#appointment">${icon('calendar')}${t(U.book)}</a><a class="btn line" href="${H.phoneLink}">${icon('phone')}${t(U.call)}</a><a class="btn line" href="${WA}">${icon('whatsapp')}WhatsApp</a></div>
 <ul class="away" data-live="leaves" hidden>${eachDoc((d) => `<li data-away="${d.slug}" hidden><a href="doctors/${d.slug}.html">${n(d.name)}</a></li>`)}</ul></div>
 <figure class="hero-pic" data-live="hero">${arch(heroImg, t(D.heroAlt), scene, true)}${heroImg ? '' : `<figcaption>${T('प्रतीकात्मक चित्र', 'Illustration')}</figcaption>`}</figure></div></section>
-<div class="wrap"><ul class="trust"><li>${icon('siren', 'big')}<span><b>${T('24×7 इमरजेंसी', '24×7 emergency')}</b><small>${T('इमरजेंसी की दवा भी दिन-रात', 'Emergency medicines too, day and night')}</small></span></li><li>${icon('bed', 'big')}<span><b>${T('ICU और ऑपरेशन थिएटर', 'ICU and operation theatre')}</b><small>${T('लैब और डिजिटल X-Ray भी यहीं', 'Lab and digital X-ray on site')}</small></span></li><li>${icon('shield', 'big')}<span><b>${T('कैशलेस योजनाएँ', 'Cashless schemes')}</b><small><a href="#schemes" data-live="scheme-names">${schemes.length ? schemes.map((s) => t(s.name)).join(', ') : T('अपनी योजना की मान्यता पूछें', 'Ask if yours is accepted')}</a></small></span></li></ul>
+<div class="wrap"><ul class="trust"><li>${icon('siren', 'big')}<span><b>${T('24×7 इमरजेंसी', '24×7 emergency')}</b><small>${T('इमरजेंसी की दवा भी दिन-रात', 'Emergency medicines too, day and night')}</small></span></li><li>${icon('bed', 'big')}<span><b>${T('ICU और ऑपरेशन थिएटर', 'ICU and operation theatre')}</b><small>${T('लैब और डिजिटल X-Ray भी यहीं', 'Lab and digital X-ray on site')}</small></span></li>${ifShow('schemes', `<li>${icon('shield', 'big')}<span><b>${T('कैशलेस योजनाएँ', 'Cashless schemes')}</b><small><a href="#schemes" data-live="scheme-names">${schemes.length ? schemes.map((s) => t(s.name)).join(', ') : T('अपनी योजना की मान्यता पूछें', 'Ask if yours is accepted')}</a></small></span></li>`)}</ul>
 <ul class="facts" data-live="facts"${facts.length ? '' : ' hidden'}>${facts.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>
-<a class="news" data-live="news" href="notices.html" hidden>${icon('bell')}<span></span>${icon('arrow')}</a></div>
+${ifShow('notices', `<a class="news" data-live="news" href="notices.html" hidden>${icon('bell')}<span></span>${icon('arrow')}</a>`)}</div>
 <section class="wrap sec" id="departments">${head(T('आपको किस तकलीफ़ के लिए दिखाना है?', 'What do you need help with?'), T('विभाग चुनें और जानें कि कब दिखाना चाहिए और साथ क्या लाना है।', 'Choose a department to see when to visit and what to bring.'))}${searchBox(p)}<ul class="depts">${eachDept('all', (d) => deptRow(p, d))}</ul>
-<p class="more"><a href="emergency-guide.html">${icon('alert')}${t(U.guide)}</a><a href="health.html#conditions">${icon('steth')}${T('बीमारियों की जानकारी', 'About common conditions')}</a><a href="tools.html">${icon('calc')}${T('प्रसव की तारीख़ और BMI', 'Due date and BMI')}</a></p></section>
+<p class="more"><a href="emergency-guide.html">${icon('alert')}${t(U.guide)}</a><a href="health.html#conditions">${icon('steth')}${T('बीमारियों की जानकारी', 'About common conditions')}</a>${ifShow('tools', `<a href="tools.html">${icon('calc')}${T('प्रसव की तारीख़ और BMI', 'Due date and BMI')}</a>`)}</p></section>
 <section class="band" id="doctors"><div class="wrap">${head(T('हमारे डॉक्टर', 'Our doctors'))}<div class="docs">${eachDoc((d) => doctorCard(p, d))}</div></div></section>
-<section class="wrap sec" id="schemes">${head(T('सरकारी योजनाएँ और बीमा', 'Government schemes and insurance'), schemes.length ? T('अपनी योजना चुनें और ज़रूरी दस्तावेज़ देखें।', 'Choose your scheme to see the documents you need.') : '')}<div data-live="schemes">${schemeSection}</div></section>
-<section class="band" id="gallery"><div class="wrap"><div data-live="gallery"${pics.length ? '' : ' hidden'}>${head(T('अस्पताल की तस्वीरें', 'Inside the hospital'))}<div class="pics">${pics.map((g) => `<a href="${rel(p, 'images/gallery/' + g.file)}"><img src="${rel(p, 'images/gallery/' + g.file)}" alt="" width="800" height="600" loading="lazy"><span>${t(g.caption)}</span></a>`).join('')}</div></div>
-<div class="reviews" id="testimonials">${head(T('मरीज़ क्या कहते हैं', 'What patients say'))}<div data-live="reviews">${D.reviews.length ? `<div class="cards">${D.reviews.map((r) => `<blockquote class="card"><p class="stars" role="img" aria-label="${r.rating}/5">${icon('star').repeat(r.rating)}</p><p>${esc(r.text)}</p><footer>${esc(r.name)}${r.date ? `, ${esc(r.date)}` : ''}</footer></blockquote>`).join('')}</div>` : `<p class="lead">${T('मरीज़ों के रिव्यू सीधे Google पर पढ़ें, या अपने इलाज का अनुभव वहाँ लिखें।', 'Read patient reviews directly on Google, or share your own experience there.')}</p>`}</div><a class="btn line" data-live="review-url" href="${esc(H.googleUrl)}" target="_blank" rel="noopener">${icon('star')}${T('Google पर रिव्यू पढ़ें', 'Read reviews on Google')}</a></div></div></section>
-${booking(p).replace('class="band"', 'class="sec"')}
+${ifShow('schemes', `<section class="wrap sec" id="schemes">${head(T('सरकारी योजनाएँ और बीमा', 'Government schemes and insurance'), schemes.length ? T('अपनी योजना चुनें और ज़रूरी दस्तावेज़ देखें।', 'Choose your scheme to see the documents you need.') : '')}<div data-live="schemes">${schemeSection}</div></section>
+`)}${ifShow('pictures', `<section class="band" id="gallery"><div class="wrap">${ifShow('gallery', `<div data-live="gallery"${pics.length ? '' : ' hidden'}>${head(T('अस्पताल की तस्वीरें', 'Inside the hospital'))}<div class="pics">${pics.map((g) => `<a href="${rel(p, 'images/gallery/' + g.file)}"><img src="${rel(p, 'images/gallery/' + g.file)}" alt="" width="800" height="600" loading="lazy"><span>${t(g.caption)}</span></a>`).join('')}</div></div>
+`)}${ifShow('reviews', `<div class="reviews" id="testimonials">${head(T('मरीज़ क्या कहते हैं', 'What patients say'))}<div data-live="reviews">${D.reviews.length ? `<div class="cards">${D.reviews.map((r) => `<blockquote class="card"><p class="stars" role="img" aria-label="${r.rating}/5">${icon('star').repeat(r.rating)}</p><p>${esc(r.text)}</p><footer>${esc(r.name)}${r.date ? `, ${esc(r.date)}` : ''}</footer></blockquote>`).join('')}</div>` : `<p class="lead">${T('मरीज़ों के रिव्यू सीधे Google पर पढ़ें, या अपने इलाज का अनुभव वहाँ लिखें।', 'Read patient reviews directly on Google, or share your own experience there.')}</p>`}</div><a class="btn line" data-live="review-url" href="${esc(H.googleUrl)}" target="_blank" rel="noopener">${icon('star')}${T('Google पर रिव्यू पढ़ें', 'Read reviews on Google')}</a></div>`)}</div></section>
+`)}${booking(p).replace('class="band"', 'class="sec"')}
 ${contactBlock(p)}`,
     });
   }
@@ -279,7 +291,8 @@ ${contactBlock(p)}`,
       body: `${pageTop(p, trail, t(d.name), t(d.intro), urgent ? `<div class="cta"><a class="btn red" href="${H.phoneLink}">${icon('phone')}${T('अभी कॉल करें', 'Call now')}: ${H.phone}</a><a class="btn line" href="${esc(mapDir)}" target="_blank" rel="noopener">${icon('nav')}${T('रास्ता देखें', 'Get directions')}</a></div>` : cta3(p, true))}
 <section class="wrap sec two">${ifSet(d.signs, `<div><h2>${d.signsTitle ? t(d.signsTitle) : urgent ? T('इन हालात में तुरंत आएँ', 'Come at once for these') : T('कब दिखाना चाहिए', 'When to see a doctor')}</h2>${list(d.signs)}</div>`)}
 <div><p class="note em">${icon('alert')}<span><b>${d.signsTitle ? T('ध्यान रखें', 'Important') : T('तुरंत मदद लें', 'Get help at once')}</b>${esc(t(d.urgent))}</span></p>${ifSet(d.bring[0], `<p class="note">${icon('file')}<span><b>${T('साथ क्या लाएँ', 'What to bring')}</b>${esc(t(d.bring))}</span></p>`)}</div></section>
-${M.conditions.some((c) => c.dept === d.slug) ? `<section class="wrap sec tight">${head(T('इस विभाग की आम बीमारियाँ', 'Common conditions'))}<ul class="depts">${M.conditions.filter((c) => c.dept === d.slug).map((c) => linkRow(p, `conditions/${c.slug}.html`, d.icon, c.name, c.line)).join('')}</ul></section>` : ''}
+${d.article ? wrap(bare(t(d.article)), `<section class="wrap prose more-text">${rich({ rich: bare(d.article[0]).slice(0, -2) })}</section>
+`) : ''}${M.conditions.some((c) => c.dept === d.slug) ? `<section class="wrap sec tight">${head(T('इस विभाग की आम बीमारियाँ', 'Common conditions'))}<ul class="depts">${M.conditions.filter((c) => c.dept === d.slug).map((c) => linkRow(p, `conditions/${c.slug}.html`, d.icon, c.name, c.line)).join('')}</ul></section>` : ''}
 ${ifDocs(d.slug, `<section class="wrap sec tight">${head(T('इस विभाग के डॉक्टर', 'Doctors in this department'))}<div class="docs">${eachDoc((x) => doctorCard(p, x), d.slug)}</div></section>`)}
 ${urgent ? '' : booking(p, { dep: d.slug })}` });
   }
@@ -312,11 +325,11 @@ ${booking(p, { dep: d.dept, doc: d.slug, title: T(`${n(d.name)} से मिल
 <section class="wrap sec" data-live="schemes-page"${schemes.length ? '' : ' hidden'}>${head(T('अभी मान्य योजनाएँ', 'Schemes accepted now'))}<div class="cards">${schemes.map((s) => `<article class="card"><h3><a href="${rel(p, `${base}schemes/${s.slug}.html`)}">${t(s.name)}</a></h3><p>${t(s.full)}</p><p>${t(s.who)}</p></article>`).join('')}</div></section>
 <section class="wrap sec two"><div><h2>${T('ये काग़ज़ साथ रखें', 'Papers to bring')}</h2>${list(C.commonDocs)}</div><div><h2>${T('कैशलेस इलाज कैसे होता है', 'How cashless treatment works')}</h2><ol class="steps"><li>${T('योजना का नाम बताकर मान्यता पूछें।', 'Tell us your scheme and ask if it is accepted.')}</li><li>${T('रिसेप्शन पर कार्ड और पहचान पत्र दिखाएँ।', 'Show your card and ID at reception.')}</li><li>${T('ज़रूरत होने पर योजना या बीमा कंपनी से मंज़ूरी ली जाती है।', 'Where needed, approval is taken from the scheme or insurer.')}</li><li>${T('छुट्टी के समय देख लें कि कौन-सा ख़र्च योजना में शामिल नहीं है।', 'At discharge, check which costs your scheme does not cover.')}</li></ol></div></section>` });
   }
-  for (const s of schemes) {
+  for (const s of tpl ? [markScheme('ps')] : schemes) {
     const file = `schemes/${s.slug}.html`, p = base + file, trail = [[t(U.schemes), 'schemes.html'], [t(s.name)]];
     add(file, { title: T(`${t(s.name)} से कैशलेस इलाज, सीकर | Noble Care Hospital`, `${t(s.name)} Cashless Treatment in Sikar | Noble Care Hospital`), desc: T(`${t(s.full)}: ज़रूरी दस्तावेज़ और प्रक्रिया। Noble Care Hospital, सीकर। फ़ोन ${H.phone}`, `${t(s.full)}: documents and process at Noble Care Hospital, Sikar. Phone ${H.phone}`),
       ld: [crumbLd(trail, p)],
-      body: `${pageTop(p, trail, t(s.name), t(s.full), cta3(p, true))}<section class="wrap sec two"><div><h2>${T('ज़रूरी दस्तावेज़', 'Documents you need')}</h2>${list(s.docs)}</div><div><h2>${T('किसके लिए', 'Who it is for')}</h2><p>${t(s.who)}</p><p class="note">${icon('phone')}<span><b>${T('आने से पहले पक्का करें', 'Confirm before you come')}</b>${T(`नियम और दस्तावेज़ बदल सकते हैं। अपने इलाज की मान्यता ${tel} पर पूछ लें।`, `Rules and documents can change. Check cover for your treatment on ${tel}.`)}</span></p></div></section>${booking(p)}` });
+      body: `${pageTop(p, trail, t(s.name), t(s.full), cta3(p, true))}<section class="wrap sec two"><div><h2>${T('ज़रूरी दस्तावेज़', 'Documents you need')}</h2>${list(s.docs)}</div><div><h2>${T('किसके लिए', 'Who it is for')}</h2><p>${n(s.who)}</p><p class="note">${icon('phone')}<span><b>${T('आने से पहले पक्का करें', 'Confirm before you come')}</b>${T(`नियम और दस्तावेज़ बदल सकते हैं। अपने इलाज की मान्यता ${tel} पर पूछ लें।`, `Rules and documents can change. Check cover for your treatment on ${tel}.`)}</span></p></div></section>${booking(p)}` });
   }
 
   // ---- packages ----
@@ -330,14 +343,14 @@ ${booking(p, { dep: d.dept, doc: d.slug, title: T(`${n(d.name)} से मिल
   }
 
   // ---- blog ----
-  const postCard = (p, b) => `<article class="card post">${icon(b.icon, 'big')}<p class="spec">${t(b.tag)}</p><h2><a href="${rel(p, `${base}blog/${b.slug}.html`)}">${t(b.title)}</a></h2><p>${t(b.desc)}</p></article>`;
+  const postCard = (p, b) => `<article class="card post">${icon(b.icon, 'big')}<p class="spec">${n(b.tag)}</p><h2><a href="${rel(p, `${base}blog/${b.slug}.html`)}">${n(b.title)}</a></h2><p>${n(b.desc)}</p></article>`;
   add('blog.html', { title: T('ब्लॉग: सेहत के लेख | Noble Care Hospital, सीकर', 'Health Blog | Noble Care Hospital, Sikar'), desc: T('दिल, डायबिटीज़, गर्भावस्था, बच्चे, लू, डेंगू और खानपान पर आसान हिंदी में लेख।', 'Simple articles on the heart, diabetes, pregnancy, children, heat stroke, dengue and food.'), ld: [crumbLd([[t(U.blog), 'blog.html']])],
-    body: `${pageTop(base + 'blog.html', [[t(U.blog)]], T('सेहत के लेख', 'Health articles'), T('आसान भाषा में, पूरे परिवार के लिए।', 'In simple words, for the whole family.'))}<section class="wrap sec"><div class="cards">${posts.map((b) => postCard(base + 'blog.html', b)).join('')}</div></section>` });
-  for (const b of posts) {
+    body: `${pageTop(base + 'blog.html', [[t(U.blog)]], T('सेहत के लेख', 'Health articles'), T('आसान भाषा में, पूरे परिवार के लिए।', 'In simple words, for the whole family.'))}<section class="wrap sec"><div class="cards">${eachPost((b) => postCard(base + 'blog.html', b))}</div></section>` });
+  for (const b of tpl ? [markPost('pb')] : posts) {
     const file = `blog/${b.slug}.html`, p = base + file, trail = [[t(U.blog), 'blog.html'], [t(b.title)]], dp = b.dept && dept(b.dept);
-    add(file, { article: true, title: `${t(b.title)} | Noble Care Hospital`, desc: t(b.desc), ld: [crumbLd(trail, p), { '@type': 'Article', headline: t(b.title), description: t(b.desc), inLanguage: T('hi', 'en'), mainEntityOfPage: canon(p), image: `${H.site}/images/og.png?v=${ver('images/og.png')}`, author: { '@type': 'Organization', name: H.name }, publisher: { '@type': 'Organization', name: H.name } }],
+    add(file, { article: true, onlyIf: tpl && 'pb.en', title: `${t(b.title)} | Noble Care Hospital`, desc: t(b.desc), ld: [crumbLd(trail, p), { '@type': 'Article', headline: t(b.title), description: t(b.desc), inLanguage: T('hi', 'en'), mainEntityOfPage: canon(p), image: `${H.site}/images/og.png?v=${ver('images/og.png')}`, author: { '@type': 'Organization', name: H.name }, publisher: { '@type': 'Organization', name: H.name } }],
       body: `${pageTop(p, trail, t(b.title), t(b.desc))}<article class="wrap prose">${rich(b.body)}
-<p class="note">${icon('steth')}<span><b>${T('यह सामान्य जानकारी है', 'This is general information')}</b>${T('अपनी सेहत के लिए डॉक्टर से मिलकर सलाह लें।', 'Please see a doctor for advice about your own health.')}${dp ? ` <a href="${rel(p, `${base}departments/${dp.slug}.html`)}">${T(`${n(dp.name)} विभाग देखें`, `See the ${n(dp.name)} department`)}</a>` : ''}</span></p>${cta3(p, false)}</article>` });
+<p class="note">${icon('steth')}<span><b>${T('यह सामान्य जानकारी है', 'This is general information')}</b>${T('अपनी सेहत के लिए डॉक्टर से मिलकर सलाह लें।', 'Please see a doctor for advice about your own health.')}${ifSet(b.dept, dp ? ` <a href="${rel(p, `${base}departments/${dp.slug}.html`)}">${T(`${n(dp.name)} विभाग देखें`, `See the ${n(dp.name)} department`)}</a>` : '')}</span></p>${cta3(p, false)}</article>` });
   }
 
   // ---- health hub, conditions, emergency guide, calculators ----
@@ -345,8 +358,8 @@ ${booking(p, { dep: d.dept, doc: d.slug, title: T(`${n(d.name)} से मिल
     const p = base + 'health.html', trail = [[t(U.health)]];
     add('health.html', { title: T('सेहत की जानकारी: बीमारियाँ, इमरजेंसी और कैलकुलेटर | Noble Care Hospital, सीकर', 'Health Advice: Conditions, First Aid and Calculators | Noble Care Hospital, Sikar'), desc: T('घुटने का दर्द, कमर दर्द, पथरी, बवासीर, BP और लकवे की आसान जानकारी, इमरजेंसी गाइड, प्रसव की तारीख़ और BMI।', 'Simple advice on knee pain, back pain, gallstones, piles, blood pressure and stroke, plus first aid, due date and BMI.'),
       ld: [crumbLd([[t(U.health), 'health.html']])],
-      body: `${pageTop(p, trail, t(U.health), T('तकलीफ़ समझें, सही समय पर दिखाएँ।', 'Understand the problem and see a doctor in time.'))}<section class="wrap sec" id="conditions">${searchBox(p)}<ul class="depts">${linkRow(p, 'emergency-guide.html', 'alert', U.guide, ['हार्ट अटैक, लकवा, साँप काटना और दुर्घटना', 'Heart attack, stroke, snake bite and accidents']).replace('class="dept"', 'class="dept em"')}${linkRow(p, 'tools.html', 'calc', U.tools, ['प्रसव की तारीख़, जाँच का कैलेंडर और BMI', 'Due date, check-up calendar and BMI'])}${M.conditions.map((c) => linkRow(p, `conditions/${c.slug}.html`, dept(c.dept).icon, c.name, c.line)).join('')}</ul></section>
-<section class="band"><div class="wrap">${head(T('सेहत के लेख', 'Health articles'))}<div class="cards">${posts.map((b) => postCard(p, b).replace(/h2>/g, 'h3>').replace('<h2', '<h3')).join('')}</div></div></section>` });
+      body: `${pageTop(p, trail, t(U.health), T('तकलीफ़ समझें, सही समय पर दिखाएँ।', 'Understand the problem and see a doctor in time.'))}<section class="wrap sec" id="conditions">${searchBox(p)}<ul class="depts">${linkRow(p, 'emergency-guide.html', 'alert', U.guide, ['हार्ट अटैक, लकवा, साँप काटना और दुर्घटना', 'Heart attack, stroke, snake bite and accidents']).replace('class="dept"', 'class="dept em"')}${ifShow('tools', linkRow(p, 'tools.html', 'calc', U.tools, ['प्रसव की तारीख़, जाँच का कैलेंडर और BMI', 'Due date, check-up calendar and BMI']))}${M.conditions.map((c) => linkRow(p, `conditions/${c.slug}.html`, dept(c.dept).icon, c.name, c.line)).join('')}</ul></section>
+${ifShow('blog', `<section class="band"><div class="wrap">${head(T('सेहत के लेख', 'Health articles'))}<div class="cards">${eachPost((b) => postCard(p, b).replace(/h2>/g, 'h3>').replace('<h2', '<h3'))}</div></div></section>`)}` });
   }
   for (const c of M.conditions) {
     const file = `conditions/${c.slug}.html`, p = base + file, dp = dept(c.dept), trail = [[t(U.health), 'health.html'], [t(c.name)]];
@@ -376,9 +389,11 @@ ${ifDocs(c.dept, `<section class="wrap sec tight">${head(T('किन्हे�
     const p = base + 'search.html';
     const row = (r) => JSON.stringify(r) + ',';
     const people = eachDept('all', (d) => row([t(d.name), t(d.line), `departments/${d.slug}.html`, `${d.name.join(' ')} ${d.kw}`])) + eachDoc((d) => row([t(d.name), t(d.speciality), `doctors/${d.slug}.html`, `${d.name.join(' ')} ${d.speciality.join(' ')} ${dept(d.dept).kw} doctor`]));
-    const rest = [...M.conditions.map((c) => [t(c.name), t(c.line), `conditions/${c.slug}.html`, `${c.name.join(' ')} ${c.kw}`]), ...M.emergencies.map((x) => [t(x.name), t(U.guide), `emergency-guide.html#${x.id}`, `${x.name.join(' ')} ${x.kw}`]), ...posts.map((b) => [t(b.title), t(b.desc), `blog/${b.slug}.html`, `${b.title.join(' ')} ${b.tag.join(' ')}`]), ...C.schemes.map((s) => [t(s.name), T('दस्तावेज़ और मान्यता', 'Documents and cover'), 'schemes.html', `${s.name.join(' ')} ${s.full.join(' ')} yojana card cashless bima insurance`]),
-      [t(U.tools), T('प्रसव की तारीख़ और BMI', 'Due date and BMI'), 'tools.html', 'due date delivery prasav bmi vajan calculator'], [t(U.pack), '', 'health-packages.html', 'package checkup janch price'], [t(U.contact), t(H.address), 'contact.html', 'address pata map rasta phone number'], [t(U.mine), T('बुकिंग की स्थिति देखें', 'Check a booking'), 'my-appointment.html', 'appointment booking status'], [t(U.notices), '', 'notices.html', 'camp naukri job notice'], ...C.faqs.flatMap((g) => g.items).map(([q]) => [t(q), t(U.faq), 'faq.html', q.join(' ')])];
-    const all = esc('[' + people + JSON.stringify(rest).slice(1)), index = tpl ? markFilter(markContacts(all, 'J'), 'J') : all;
+    const rest = [...M.conditions.map((c) => [t(c.name), t(c.line), `conditions/${c.slug}.html`, `${c.name.join(' ')} ${c.kw}`]), ...M.emergencies.map((x) => [t(x.name), t(U.guide), `emergency-guide.html#${x.id}`, `${x.name.join(' ')} ${x.kw}`])].map(row).join('')
+      + ifShow('blog', eachPost((b) => row([t(b.title), t(b.desc), `blog/${b.slug}.html`, `${b.title.join(' ')} ${b.tag.join(' ')}`]))) + ifShow('schemes', eachScheme((s) => row([t(s.name), T('दस्तावेज़ और मान्यता', 'Documents and cover'), 'schemes.html', `${s.name.join(' ')} ${s.full.join(' ')} yojana card cashless bima insurance`])))
+      + ifShow('faq', eachFaq(() => '', (q) => row([t(q), t(U.faq), 'faq.html', q.join(' ')]))) + ifShow('tools', row([t(U.tools), T('प्रसव की तारीख़ और BMI', 'Due date and BMI'), 'tools.html', 'due date delivery prasav bmi vajan calculator'])) + ifShow('packages', row([t(U.pack), '', 'health-packages.html', 'package checkup janch price'])) + ifShow('notices', row([t(U.notices), '', 'notices.html', 'camp naukri job notice']));
+    const last = [[t(U.contact), t(H.address), 'contact.html', 'address pata map rasta phone number'], [t(U.mine), T('बुकिंग की स्थिति देखें', 'Check a booking'), 'my-appointment.html', 'appointment booking status']];
+    const all = esc('[' + people + rest + JSON.stringify(last).slice(1)), index = tpl ? markFilter(markContacts(all, 'J'), 'J') : all;
     add('search.html', { title: T('खोजें | Noble Care Hospital, सीकर', 'Search | Noble Care Hospital, Sikar'), desc: T('बीमारी, डॉक्टर, विभाग या योजना खोजें।', 'Search conditions, doctors, departments and schemes.'), noindex: true,
       body: `${pageTop(p, [[t(U.search)]], T('क्या खोज रहे हैं?', 'What are you looking for?'))}<section class="wrap sec">${searchBox(p)}<p class="count" role="status"></p><ul class="depts" id="found" data-index="${index}"></ul><noscript><p>${T('खोज के लिए JavaScript चाहिए।', 'Search needs JavaScript.')} <a href="departments.html">${t(U.depts)}</a></p></noscript></section>` });
   }
@@ -403,9 +418,11 @@ ${ifDocs(c.dept, `<section class="wrap sec tight">${head(T('किन्हे�
   }
 
   // ---- faq / contact / privacy ----
+  const question = (name, text) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } });
   add('faq.html', { title: T('सवाल-जवाब | Noble Care Hospital, सीकर', 'FAQ | Noble Care Hospital, Sikar'), desc: T('अपॉइंटमेंट, डॉक्टर, योजना, जाँच और इमरजेंसी से जुड़े आम सवालों के जवाब।', 'Answers to common questions on appointments, doctors, schemes, tests and emergencies.'),
-    ld: [crumbLd([[t(U.faq), 'faq.html']]), { '@type': 'FAQPage', mainEntity: C.faqs.flatMap((g) => g.items).map(([q, a]) => ({ '@type': 'Question', name: t(q), acceptedAnswer: { '@type': 'Answer', text: plain(answer(a)) } })) }],
-    body: `${pageTop(base + 'faq.html', [[t(U.faq)]], T('अक्सर पूछे जाने वाले सवाल', 'Frequently asked questions'), T('जवाब न मिले तो कॉल या WhatsApp करें।', 'If you do not find your answer, call or message us.'))}<section class="wrap sec narrow">${C.faqs.map((g) => `<h2>${t(g.title)}</h2>${g.items.map(([q, a]) => `<details><summary>${t(q)}</summary><p>${fill(answer(a))}</p></details>`).join('')}`).join('')}</section>` });
+    ld: [crumbLd([[t(U.faq), 'faq.html']]), { '@type': 'FAQPage', mainEntity: tpl ? ['@@questions'] : faqs.flatMap((g) => g.items).map(([q, a]) => question(t(q), plain(t(a)))) }],
+    questions: tk('each q qa:' + l) + JSON.stringify(question(tk('q.q.' + l), tk('plain|q.a.' + l))) + tk('q.sep') + tk('end'),
+    body: `${pageTop(base + 'faq.html', [[t(U.faq)]], T('अक्सर पूछे जाने वाले सवाल', 'Frequently asked questions'), T('जवाब न मिले तो कॉल या WhatsApp करें।', 'If you do not find your answer, call or message us.'))}<section class="wrap sec narrow">${eachFaq((title) => `<h2>${n(title)}</h2>`, (q, a) => `<details><summary>${n(q)}</summary><p>${fill(t(a))}</p></details>`)}</section>` });
   add('contact.html', { title: T('संपर्क और रास्ता | Noble Care Hospital, बस डिपो तिराहा, सीकर', 'Contact and Directions | Noble Care Hospital, Sikar'), desc: T(`पता: बस डिपो तिराहा, सीकर। फ़ोन ${H.phone}, WhatsApp ${H.whatsapp}। नक्शा और अपॉइंटमेंट।`, `Bus Depot Tiraha, Sikar. Phone ${H.phone}, WhatsApp ${H.whatsapp}. Map and appointments.`), ld: [hospitalLd, crumbLd([[t(U.contact), 'contact.html']])],
     body: `${pageTop(base + 'contact.html', [[t(U.contact)]], T('संपर्क करें', 'Contact us'), t(H.address), cta3(base + 'contact.html', true))}${contactBlock(base + 'contact.html')}${booking(base + 'contact.html')}` });
   add('privacy.html', { title: `${t(U.privacy)} | Noble Care Hospital, ${T('सीकर', 'Sikar')}`, desc: T('यह वेबसाइट आपकी जानकारी कैसे इस्तेमाल करती है और चिकित्सा संबंधी सूचना।', 'How this website uses your information, and the medical disclaimer.'),
@@ -425,7 +442,7 @@ fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallo
 
 // Names the booking API and staff panel need
 fs.mkdirSync(path.join(out, 'api'), { recursive: true });
-fs.writeFileSync(path.join(out, 'api/content.json'), JSON.stringify({ doctors: D.doctors.map((d) => ({ slug: d.slug, name: d.name, dept: d.dept, speciality: d.speciality })), departments: C.departments.map((d) => ({ slug: d.slug, icon: d.icon, facility: !!d.facility, emergency: !!d.emergency, name: d.name, line: d.line, intro: d.intro, signs: d.signs, urgent: d.urgent, bring: d.bring, kw: deptWords[d.slug] || '' })), hospital: { phone: H.phone, whatsapp: H.whatsapp, email: H.email, place: H.place }, icons, schemes: C.schemes.map((s) => ({ slug: s.slug, name: s.name, full: s.full, who: s.who, docs: s.docs })) }).replaceAll(H.phone + ' पर', '{phone} पर').replaceAll('Call ' + H.phone, 'Call {phone}'));
+fs.writeFileSync(path.join(out, 'api/content.json'), JSON.stringify({ doctors: D.doctors.map((d) => ({ slug: d.slug, name: d.name, dept: d.dept, speciality: d.speciality })), departments: C.departments.map((d) => ({ slug: d.slug, icon: d.icon, facility: !!d.facility, emergency: !!d.emergency, name: d.name, line: d.line, intro: d.intro, signs: d.signs, urgent: d.urgent, bring: d.bring, article: ['', ''], kw: deptWords[d.slug] || '' })), hospital: { phone: H.phone, whatsapp: H.whatsapp, email: H.email, place: H.place }, icons, schemes: C.schemes.map((s) => ({ slug: s.slug, name: s.name, full: s.full, who: s.who, docs: s.docs })), posts: posts.map((b) => ({ slug: b.slug, icon: b.icon, dept: b.dept || '', tag: b.tag, title: b.title, desc: b.desc, body: [asText(b.body, 0), asText(b.body, 1)] })), faqs: faqs.map((g) => ({ id: code(g.title[0]), title: g.title, locked: !!g.locked, items: g.items.map(([q, a]) => ({ id: code(q[0]), q, a })) })) }).replaceAll(H.phone + ' पर', '{phone} पर').replaceAll('Call ' + H.phone, 'Call {phone}'));
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify({ name: H.name, short_name: 'Noble Care', lang: 'hi', start_url: './', display: 'minimal-ui', background_color: '#F0FDFA', theme_color: '#0F766E', icons: [192, 512].map((n) => ({ src: `images/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) }));
 
 const missing = [...['opd', 'established', 'beds', 'surgeries', 'googleRating', 'googleReviews'].filter((k) => H[k] == null), !D.activeSchemes.length && 'activeSchemes', !has('images/hero.jpg') && 'images/hero.jpg', !D.gallery.length && 'gallery', !D.reviews.length && 'reviews', !D.packages.length && 'packages',

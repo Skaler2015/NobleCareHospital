@@ -28,10 +28,9 @@ foreach (q('SELECT * FROM photos ORDER BY id') as $p) {
     if ($p['kind'] === 'hero') $photos['hero'] = $p['file'];
     else $photos['gallery'][] = ['file' => $p['file'], 'cap' => [$p['cap_hi'], $p['cap_en'] ?: $p['cap_hi']]];
 }
-$codes = array_filter(explode(',', setting('schemes')));
 $pair = fn(string $k) => [setting($k . '_hi'), setting($k . '_en') ?: setting($k . '_hi')];
 json_out(['live' => true, 'today' => $today, 'booking' => booking_on(), 'opd' => $pair('opd'), 'message' => $pair('message'), 'messageBy' => $pair('message_by'),
     'established' => setting('established'), 'beds' => setting('beds'), 'surgeries' => setting('surgeries'), 'rating' => setting('rating'), 'ratingCount' => setting('rating_count'), 'reviewUrl' => setting('review_url'),
     'payUrl' => setting('pay_url'), 'video' => setting('video') === '1',
-    'schemes' => array_values(array_filter(content()['schemes'], fn($s) => in_array($s['slug'], $codes, true))),
+    'schemes' => array_map(fn($s) => ['slug' => $s['slug'], 'name' => $s['name'], 'full' => $s['full'], 'who' => $s['who'], 'docs' => $s['docs']], active_schemes($now)),
     'doctors' => (object)$docs, 'items' => $items, 'photos' => $photos], 200, $look ? 'no-store' : 'public, max-age=60');

@@ -1,16 +1,17 @@
 <?php
-// Staff panel: doctors, departments and contact details of the website, with preview, publishing,
+// Staff panel: doctors, departments and contact details of the website (other texts are in texts.php), with preview, publishing,
 // earlier versions and the backup. Loaded by index.php, for the owner only.
 declare(strict_types=1);
 if (!isset($me) || $me['role'] !== 'owner') { http_response_code(404); exit; }
 
+require __DIR__ . '/texts.php';
 const DEPT_ICONS = ['steth' => 'स्टेथोस्कोप (कोई भी विभाग)', 'heart' => 'दिल', 'baby' => 'माँ और बच्चा', 'bone' => 'हड्डी', 'surgery' => 'ऑपरेशन', 'physio' => 'कसरत', 'lab' => 'जाँच', 'pill' => 'दवा', 'bed' => 'भर्ती'];
 const NEW_URGENT = ['साँस लेने में तकलीफ़, सीने में तेज़ दर्द, बेहोशी या बहुत खून बहने पर OPD का इंतज़ार न करें, तुरंत कॉल करें।', 'Do not wait for the OPD if there is trouble breathing, severe chest pain, fainting or heavy bleeding. Call at once.'];
 
 /** Back to a form with a message; what was typed is kept. */
-function retry(string $to, string $msg): never { $_SESSION['old'] = array_map(fn($v) => is_string($v) ? mb_substr($v, 0, 4000) : '', array_diff_key($_POST, ['t' => 1])); go($to, $msg, true); }
+function retry(string $to, string $msg): never { $_SESSION['old'] = array_map(fn($v) => is_string($v) ? mb_substr($v, 0, 12000) : '', array_diff_key($_POST, ['t' => 1])); go($to, $msg, true); }
 function keep_draft(array $ch): void {
-    foreach (['doctors', 'depts'] as $k) $ch[$k] = array_filter($ch[$k] ?? []);
+    foreach (['doctors', 'depts', 'schemes', 'posts', 'faqs'] as $k) $ch[$k] = array_filter($ch[$k] ?? []);
     $ch = array_filter($ch); $live = site_changes('live');
     set_setting('site_draft', $ch == $live ? '' : json_encode($ch, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 }
@@ -44,7 +45,12 @@ function site_diff(array $a, array $b): array {
     foreach (array_diff_key($A, $B) as $d) $o[] = 'विभाग हटा: ' . $d['name'][0];
     foreach (['phone' => 'फ़ोन', 'wa' => 'WhatsApp', 'email' => 'ईमेल'] as $k => $n) if ($a['hospital'][$k] !== $b['hospital'][$k]) $o[] = "$n अब " . $b['hospital'][$k];
     if ($a['hospital']['place'] !== $b['hospital']['place']) $o[] = 'पता अब ' . $b['hospital']['place'][0];
-    return $o;
+    return array_merge($o, text_diff($a, $b));
+}
+/** What is saved but not on the website yet, with the buttons for it. $to: the page the preview opens. */
+function pending_box(array $c, string $to = ''): string {
+    if (setting('site_draft') === '') return '';
+    return '<div class="box wide pend"><h2>ये बदलाव अभी वेबसाइट पर नहीं हैं</h2><ul class="ticks">' . implode('', array_map(fn($x) => '<li><span>' . e($x) . '</span></li>', site_diff(content(), $c) ?: ['छोटा बदलाव'])) . '</ul><div class="tabs"><form method="post" target="_blank">' . act('sitelook') . '<input type="hidden" name="to" value="' . e($to) . '"><button class="btn line">पहले देखें</button></form><form method="post" data-confirm="ये बदलाव वेबसाइट पर डालने हैं?">' . act('sitepub') . '<input type="hidden" name="seen" value="' . md5(setting('site_draft')) . '"><button class="btn main">वेबसाइट पर डालें</button></form><form method="post" data-confirm="बिना डाले ये सारे बदलाव हटाने हैं?">' . act('sitedrop') . '<button class="link red">बदलाव छोड़ दें</button></form></div></div>';
 }
 function publish(array $ch, string $what): void {
     global $me;
@@ -61,10 +67,12 @@ function pages_work(array $c): bool {
     try {
         $dir = __DIR__ . '/../api/tpl/'; $all = array_merge(glob($dir . '*.html'), glob($dir . '*/*.html'), glob($dir . 'en/*/*.html'));
         if (count($all) < 50) return false;
-        foreach ($all as $f) if (!str_ends_with($f, '/_.html') && !web_page(substr($f, strlen($dir)), $c)) return false;
+        foreach ($all as $f) { $p = substr($f, strlen($dir)); if (!str_ends_with($f, '/_.html') && !in_array(web_part($p), $c['hide'], true) && !web_page($p, $c)) return false; }
         foreach (['', 'en/'] as $l) {
             foreach ($c['doctors'] as $d) if (!web_page($l . 'doctors/' . $d['slug'] . '.html', $c)) return false;
             foreach ($c['departments'] as $d) if (!web_page($l . 'departments/' . $d['slug'] . '.html', $c)) return false;
+            if (!in_array('blog', $c['hide'], true)) foreach ($c['posts'] as $b) if ((!$l || $b['en']) && !web_page($l . 'blog/' . $b['slug'] . '.html', $c)) return false;
+            if (!in_array('schemes', $c['hide'], true)) foreach (active_schemes($c) as $s) if (!web_page($l . 'schemes/' . $s['slug'] . '.html', $c)) return false;
         }
         return true;
     } catch (Throwable $e) { error_log('nch: publish: ' . $e->getMessage()); return false; }
@@ -73,6 +81,7 @@ function pages_work(array $c): bool {
 function lines(string $k): array { return array_values(array_filter(array_map('trim', explode("\n", str($k, 4000))), fn($x) => $x !== '')); }
 
 function site_action(string $do, string $slug): void {
+    text_action($do, $slug);
     $ch = site_changes('draft'); $c = draft_content(); $built = base_content();
     if ($do === 'sitecontact') {
         $phone = str('phone', 30); $wa = str('whatsapp', 30); $mail = str('email', 120); $place = [preg_replace('/[\s,]*सीकर(?!\p{M}).*$/u', '', str('place_hi', 80)), preg_replace('/[\s,]*\bSikar\b.*$/iu', '', str('place_en', 80))]; // the town is added on the page
@@ -135,6 +144,8 @@ function site_action(string $do, string $slug): void {
             if (count($hi) > 12) retry($back, 'सूची में 12 से ज़्यादा लाइनें न रखें।');
             $new['signs'] = array_map(null, $hi, $en); $new['bring'] = [str('bring_hi', 300), str('bring_en', 300)];
             if (($new['bring'][0] === '') !== ($new['bring'][1] === '')) retry($back, '"साथ क्या लाएँ" हिंदी और English दोनों में लिखें या दोनों ख़ाली छोड़ें।');
+            $new['article'] = text_pair('article', 12000, $old['article'] ?? [], $c, false);
+            if ($new['article'][0] === '' && $new['article'][1] !== '') retry($back, 'विभाग का लेख हिंदी में भी लिखें।');
         }
         if (!$was) $new += ['facility' => str('kind') === 'facility', 'icon' => isset(DEPT_ICONS[str('icon')]) ? str('icon') : 'steth', 'urgent' => NEW_URGENT, 'kw' => strtolower($new['name'][1])];
         if ($slug === '') {
@@ -152,7 +163,8 @@ function site_action(string $do, string $slug): void {
     if ($do === 'sitelook') {
         $k = bin2hex(random_bytes(24)); $end = time() + 3600;
         set_setting('site_view', hash('sha256', $k) . '|' . $end); view_cookie($k, $end);
-        header('Location: ../', true, 303); exit;
+        $to = str('to', 100); if (!preg_match('#^(?:[a-z0-9-]+/)?[a-z0-9-]+\.html$#', $to)) $to = '';
+        header('Location: ../' . $to, true, 303); exit;
     }
     if ($do === 'sitepub') {
         if (setting('site_draft') === '') go('p=site', 'डालने के लिए कोई नया बदलाव नहीं है।');
@@ -160,6 +172,9 @@ function site_action(string $do, string $slug): void {
         if (!hash_equals(md5(setting('site_draft')), str('seen', 40))) go('p=site', 'इस बीच कुछ और बदला है। नीचे देखकर दोबारा दबाएँ।', true);
         if (!pages_work($c)) go('p=site', 'पेज नहीं बन पाए, इसलिए वेबसाइट नहीं बदली। पुरानी वेबसाइट चल रही है।', true);
         $what = implode('। ', site_diff(content(), $c)) ?: 'छोटा बदलाव';
+        // A scheme added in the panel is accepted from the moment it is published
+        $add = array_diff(array_column($c['schemes'], 'slug'), array_column(content()['schemes'], 'slug'));
+        if ($add) set_setting('schemes', implode(',', array_unique(array_filter([...explode(',', setting('schemes')), ...$add]))));
         publish($ch, $what); set_setting('site_view', ''); view_cookie('', 1);
         audit('वेबसाइट बदली: ' . mb_substr($what, 0, 200)); go('p=site', 'बदलाव वेबसाइट पर आ गए। फ़ॉर्म, WhatsApp बॉट और यह पैनल भी अब यही दिखाएँगे।');
     }
@@ -226,7 +241,7 @@ function site_page(string $p, string $slug): void {
             . $two(field('line_hi', 'एक लाइन का परिचय (हिंदी)', $f('line_hi', $d['line'][0]), 'सूची में नाम के नीचे दिखता है', 'text', 'required maxlength="120"'), field('line_en', 'एक लाइन का परिचय (English)', $f('line_en', $d['line'][1]), '', 'text', 'required maxlength="120"'))
             . $two(area('intro_hi', 'पूरा परिचय (हिंदी)', $f('intro_hi', $d['intro'][0]), 'विभाग के पेज पर सबसे ऊपर'), area('intro_en', 'पूरा परिचय (English)', $f('intro_en', $d['intro'][1])));
         if (empty($d['emergency'])) $h .= $two(area('signs_hi', isset($d['signsTitle']) ? 'सूची (हिंदी)' : 'कब दिखाना चाहिए (हिंदी)', $f('signs_hi', implode("\n", array_column($d['signs'], 0))), 'हर बात नई लाइन में। डॉक्टर से जँचवाकर लिखें।'), area('signs_en', 'यही सूची (English)', $f('signs_en', implode("\n", array_column($d['signs'], 1))), 'उतनी ही लाइनें, उसी क्रम में'))
-            . $two(field('bring_hi', 'साथ क्या लाएँ (हिंदी)', $f('bring_hi', $d['bring'][0])), field('bring_en', 'साथ क्या लाएँ (English)', $f('bring_en', $d['bring'][1])));
+            . $two(field('bring_hi', 'साथ क्या लाएँ (हिंदी)', $f('bring_hi', $d['bring'][0])), field('bring_en', 'साथ क्या लाएँ (English)', $f('bring_en', $d['bring'][1]))) . $two(area('article_hi', 'विभाग का लेख (हिंदी)', $f('article_hi', text_show($d['article'][0] ?? '', $c)), 'यहाँ कौन-सा इलाज और सुविधाएँ हैं, अपने शब्दों में। ' . RICH_HINT, 'data-rich rows="10" maxlength="12000"'), area('article_en', 'विभाग का लेख (English)', $f('article_en', text_show($d['article'][1] ?? '', $c, 1)), 'ख़ाली छोड़ें तो लेख सिर्फ़ हिंदी पेज पर दिखेगा।', 'data-rich rows="10" maxlength="12000"'));
         else $h .= '<p><small>इमरजेंसी की चिकित्सा सूची यहाँ से नहीं बदलती, उसे डॉक्टर से जँचवाकर ही बदला जाता है।</small></p>';
         if (!empty($d['new'])) $h .= $two('<div class="f"><label for="kind">किस हिस्से में दिखे</label><select id="kind" name="kind">' . options(['care' => 'विभाग (डॉक्टर वाले)', 'facility' => 'सुविधाएँ (लैब, फ़ार्मेसी जैसी)'], $f('kind', $d['facility'] ? 'facility' : 'care')) . '</select></div>', '<div class="f"><label for="icon">चित्र</label><select id="icon" name="icon">' . options(DEPT_ICONS, $f('icon', $d['icon'])) . '</select></div>');
         $h .= '<button class="btn main">सेव करें</button></form>' . ($slug !== '' && !empty($d['new']) ? $small('sitedeptgone', $slug, 'यह विभाग हटाएँ', $d['name'][0] . ' विभाग हटाना है?') : '');
@@ -234,19 +249,22 @@ function site_page(string $p, string $slug): void {
     }
 
     if (($_GET['look'] ?? '') === 'off') { set_setting('site_view', ''); view_cookie('', 1); }
-    $live = content(); $diff = site_diff($live, $c); $has = setting('site_draft') !== '';
-    if ($has) {
-        $h = '<div class="box wide pend"><h2>ये बदलाव अभी वेबसाइट पर नहीं हैं</h2><ul class="ticks">' . implode('', array_map(fn($x) => '<li><span>' . e($x) . '</span></li>', $diff ?: ['छोटा बदलाव'])) . '</ul><div class="tabs"><form method="post" target="_blank">' . act('sitelook') . '<button class="btn line">पहले देखें</button></form><form method="post" data-confirm="ये बदलाव वेबसाइट पर डालने हैं?">' . act('sitepub') . '<input type="hidden" name="seen" value="' . md5(setting('site_draft')) . '"><button class="btn main">वेबसाइट पर डालें</button></form><form method="post" data-confirm="बिना डाले ये सारे बदलाव हटाने हैं?">' . act('sitedrop') . '<button class="link red">बदलाव छोड़ दें</button></form></div></div>';
-    } else $h = '<p class="note"><span>अभी कोई बदलाव बाकी नहीं है। कुछ बदलकर सेव करेंगे तो यहाँ "पहले देखें" और "वेबसाइट पर डालें" के बटन आएँगे।</span></p>';
+    $live = content(); $has = setting('site_draft') !== '';
+    if ($has) $h = pending_box($c);
+    else $h = '<p class="note"><span>अभी कोई बदलाव बाकी नहीं है। कुछ बदलकर सेव करेंगे तो यहाँ "पहले देखें" और "वेबसाइट पर डालें" के बटन आएँगे।</span></p>';
+    $n = fn(int $x, string $w) => "$x $w"; $hid = count($c['hide']);
+    $h .= '<div class="tiles jump">';
+    foreach ([['phone', 'फ़ोन और पता', $c['hospital']['phone'], '#contact'], ['doctors', 'डॉक्टर', $n(count($c['doctors']), 'डॉक्टर'), '#doctors'], ['settings', 'विभाग और उनके लेख', $n(count($c['departments']), 'विभाग और सुविधाएँ'), '#depts'], ['bot', 'आम सवाल', $n(count(all_questions($c)), 'सवाल'), './?p=sitefaqs'], ['me', 'योजनाएँ', $n(count(active_schemes($c)), 'चालू'), './?p=siteschemes'], ['items', 'हेल्थ ब्लॉग', $n(count($c['posts']), 'लेख'), './?p=siteposts'], ['eye', 'दिखाना और छिपाना', $hid ? $n($hid, 'छिपे हैं') : 'सब दिख रहा है', './?p=sitehide'], ['history', 'पुराना वापस लाएँ', 'और बैकअप', '#old']] as [$i, $a, $b, $to])
+        $h .= '<a class="tile" href="' . $to . '"><span class="tic">' . ic($i) . '</span><span class="tla">' . $a . '<small>' . e($b) . '</small></span></a>';
     $o = $c['hospital'];
-    $h .= '<h2>फ़ोन और पता</h2><ul class="plist"><li><span><b>' . e($o['phone']) . '</b> · WhatsApp ' . e($o['wa']) . '<br><small>' . e($o['email']) . ' · ' . e($o['place'][0]) . ', सीकर</small></span><a class="btn line sm" href="./?p=sitecontact">बदलें</a></li></ul>';
-    $h .= '<h2>डॉक्टर</h2><ul class="plist">';
+    $h .= '</div><h2 id="contact">फ़ोन और पता</h2><ul class="plist"><li><span><b>' . e($o['phone']) . '</b> · WhatsApp ' . e($o['wa']) . '<br><small>' . e($o['email']) . ' · ' . e($o['place'][0]) . ', सीकर</small></span><a class="btn line sm" href="./?p=sitecontact">बदलें</a></li></ul>';
+    $h .= '<h2 id="doctors">डॉक्टर</h2><ul class="plist">';
     $was = array_column($live['doctors'], 'slug');
     foreach ($c['doctors'] as $d) $h .= '<li><span><b>' . e($d['name'][0]) . '</b>' . (in_array($d['slug'], $was, true) ? '' : ' <span class="tag">नए</span>') . '<br><small>' . e($c['depts'][$d['dept']][0]) . ' · ' . e($d['speciality'][0]) . '</small></span><a class="btn line sm" href="./?p=sitedoc&amp;slug=' . e($d['slug']) . '">बदलें</a></li>';
     foreach ($c['gone'] as $d) $h .= '<li class="gone"><span>' . e($d['name'][0]) . '<br><small>' . (in_array($d['slug'], $was, true) ? 'वेबसाइट पर डालते ही हट जाएँगे' : 'वेबसाइट से हटे हुए') . '</small></span>' . $small('sitedocback', $d['slug'], 'वापस रखें') . '</li>';
-    $h .= '</ul><p class="gap"><a class="btn main sm" href="./?p=sitedoc">नए डॉक्टर जोड़ें</a></p><h2>विभाग और सुविधाएँ</h2><ul class="plist">';
+    $h .= '</ul><p class="gap"><a class="btn main sm" href="./?p=sitedoc">नए डॉक्टर जोड़ें</a></p><h2 id="depts">विभाग और सुविधाएँ</h2><ul class="plist">';
     foreach ($c['departments'] as $d) $h .= '<li><span><b>' . e($d['name'][0]) . '</b>' . (isset($live['depts'][$d['slug']]) ? '' : ' <span class="tag">नया</span>') . '<br><small>' . e($d['line'][0]) . '</small></span><a class="btn line sm" href="./?p=sitedept&amp;slug=' . e($d['slug']) . '">बदलें</a></li>';
-    $h .= '</ul><p class="gap"><a class="btn main sm" href="./?p=sitedept">नया विभाग जोड़ें</a></p><h2>पुराना वापस लाएँ</h2>';
+    $h .= '</ul><p class="gap"><a class="btn main sm" href="./?p=sitedept">नया विभाग जोड़ें</a></p><h2 id="old">पुराना वापस लाएँ</h2>';
     $vs = q('SELECT * FROM versions ORDER BY id DESC LIMIT 20')->fetchAll(); $on = setting('site_live');
     if (!$vs) $h .= '<p>वेबसाइट पर पहली बार बदलाव डालने के बाद पुराने रूप यहाँ दिखेंगे।</p>';
     else {

@@ -195,7 +195,7 @@
     });
     if (d.schemes.length) {
       var names = d.schemes.map(function (s) { return s.name[L]; }).join(', ');
-      var cards = function (full) { return h('div', { class: 'cards' }, d.schemes.map(function (s) { return h('article', { class: 'card' }, [h('h3', {}, s.name[L]), h('p', {}, s.full[L]), full ? h('p', {}, s.who[L]) : '', ticks((full ? s.docs : s.docs.slice(0, 3)).map(function (x) { return x[L]; }))]); })); };
+      var cards = function (full) { return h('div', { class: 'cards' }, d.schemes.map(function (s) { return h('article', { class: 'card' }, [h('h3', {}, h('a', { href: 'schemes/' + s.slug + '.html' }, s.name[L])), h('p', {}, s.full[L]), full ? h('p', {}, s.who[L]) : '', ticks((full ? s.docs : s.docs.slice(0, 3)).map(function (x) { return x[L]; }))]); })); };
       put('scheme-names', function (el) { el.textContent = names; });
       put('schemes', function (el) { el.replaceChildren(cards(false)); });
       put('schemes-page', function (el) { var c = $('.cards', el); c.replaceWith(cards(true)); el.hidden = false; });
