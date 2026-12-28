@@ -88,7 +88,7 @@ if (isset($_SESSION['uid'])) {
 }
 $in = fn(string $i, string $f) => '<div class="with-ic">' . ic($i) . $f . '</div>';
 if (!$me) page('स्टाफ़ लॉगिन', '<form method="post" class="box">' . act('login') . $in('me', field('name', 'नाम', '', '', 'text', 'required autocomplete="username"')) . $in('lock', field('pw', 'पासवर्ड', '', '', 'password', 'required autocomplete="current-password"')) . '<button class="btn main">लॉगिन करें</button></form>'
-    . '<details class="lost"><summary>पासवर्ड भूल गए?</summary><p>रिसेप्शन वाले मालिक से नया पासवर्ड बनवाएँ।</p><p>मालिक Hostinger के File Manager से nch-data फ़ोल्डर में setup-code.txt फ़ाइल बनाए, उसमें कम से कम 8 अक्षर का कोई कोड लिखे और यह पेज दोबारा खोले।</p></details>', '', 'नमस्ते। आज ' . day_name(date('Y-m-d')) . ' है।');
+    . '<details class="lost"><summary>पासवर्ड भूल गए?</summary><p><b>रिसेप्शन:</b> मालिक से कहें। वे पैनल के "स्टाफ़" पेज पर आपका नाम हटाकर नए पासवर्ड से दोबारा जोड़ देंगे।</p><p><b>मालिक:</b> Hostinger के File Manager से nch-data फ़ोल्डर में setup-code.txt फ़ाइल बनाएँ, उसमें कम से कम 8 अक्षर का कोई कोड लिखें और यह पेज दोबारा खोलें।</p></details>', '', 'नमस्ते। आज ' . day_name(date('Y-m-d')) . ' है।');
 
 $owner = $me['role'] === 'owner';
 $slug = str('slug', 60) ?: (is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '');
