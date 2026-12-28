@@ -255,6 +255,6 @@ function site_page(string $p, string $slug): void {
         $h .= '</ul>';
     }
     $at = setting('backup_at');
-    $h .= '<h2>बैकअप</h2><p>अपॉइंटमेंट, OPD का समय, सूचनाएँ, फ़ोटो और वेबसाइट के बदलाव एक ZIP फ़ाइल में आते हैं। हर महीने एक बार लें। इसमें मरीज़ों के नाम और नंबर होते हैं, इसे किसी को न भेजें।</p><form method="post">' . act('backup') . '<button class="btn main">बैकअप डाउनलोड करें</button></form><p><small>' . ($at !== '' ? 'पिछला बैकअप: ' . date('d-m-Y, g:i A', strtotime($at)) : 'अभी तक कोई बैकअप नहीं लिया।') . '</small></p>';
+    $h .= '<h2 id="backup">बैकअप</h2><p>अपॉइंटमेंट, OPD का समय, सूचनाएँ, फ़ोटो और वेबसाइट के बदलाव एक ZIP फ़ाइल में आते हैं। हर महीने एक बार लें। इसमें मरीज़ों के नाम और नंबर होते हैं, इसे किसी को न भेजें।</p><form method="post">' . act('backup') . '<button class="btn main">बैकअप डाउनलोड करें</button></form><p><small>' . ($at !== '' ? 'पिछला बैकअप: ' . date('d-m-Y, g:i A', strtotime($at)) : 'अभी तक कोई बैकअप नहीं लिया।') . '</small></p>';
     page('वेबसाइट बदलें', $h, 'site');
 }
