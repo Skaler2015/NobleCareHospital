@@ -176,6 +176,14 @@
   var MON = [['जनवरी', 'January'], ['फ़रवरी', 'February'], ['मार्च', 'March'], ['अप्रैल', 'April'], ['मई', 'May'], ['जून', 'June'], ['जुलाई', 'July'], ['अगस्त', 'August'], ['सितंबर', 'September'], ['अक्टूबर', 'October'], ['नवंबर', 'November'], ['दिसंबर', 'December']];
   var dayName = function (d) { return +d.slice(8) + ' ' + MON[+d.slice(5, 7) - 1][L]; };
   // [first day, last day] becomes "आज छुट्टी पर हैं, 30 दिसंबर तक"
+  // With the weekday, for the notice on the home page: "Sunday, 3 January"
+  var WEEKDAY = [['रविवार', 'Sunday'], ['सोमवार', 'Monday'], ['मंगलवार', 'Tuesday'], ['बुधवार', 'Wednesday'], ['गुरुवार', 'Thursday'], ['शुक्रवार', 'Friday'], ['शनिवार', 'Saturday']];
+  var fullDay = function (d) { return WEEKDAY[new Date(d + 'T12:00:00').getDay()][L] + ', ' + dayName(d); };
+  var leaveFull = function (l, now) {
+    if (l[0] <= now) return T('आज ' + fullDay(now) + ' को छुट्टी पर हैं', 'On leave today, ' + fullDay(now)) + (l[1] > now ? ' (' + T(fullDay(l[1]) + ' तक', 'until ' + fullDay(l[1])) + ')' : '');
+    if (l[0] === l[1]) return T(fullDay(l[0]) + ' को छुट्टी पर रहेंगे', 'On leave on ' + fullDay(l[0]));
+    return T(fullDay(l[0]) + ' से ' + fullDay(l[1]) + ' तक छुट्टी पर रहेंगे', 'On leave from ' + fullDay(l[0]) + ' to ' + fullDay(l[1]));
+  };
   var leave = function (l, now) {
     if (l[0] <= now) return T('आज छुट्टी पर हैं', 'On leave today') + (l[1] > now ? T(', ' + dayName(l[1]) + ' तक', ', until ' + dayName(l[1])) : '');
     if (l[0] === l[1]) return T(dayName(l[0]) + ' को छुट्टी पर रहेंगे', 'On leave on ' + dayName(l[0]));
@@ -226,7 +234,7 @@
     put('leaves', function (el) {
       var first = function (li) { return ((d.doctors[li.dataset.away] || {}).leaves || [])[0]; };
       $$('[data-away]', el).filter(function (li) { return first(li) && first(li)[0] <= week1; }).sort(function (a, b) { return first(a)[0] < first(b)[0] ? -1 : first(a)[0] > first(b)[0] ? 1 : 0; }).forEach(function (li) {
-        li.append(': ' + leave(first(li), d.today)); li.hidden = false; el.hidden = false; el.append(li);
+        li.append(h('span', {}, leaveFull(first(li), d.today))); li.hidden = false; el.hidden = false; el.append(li);
       });
     });
     // Appointment form: say it as soon as the doctor is chosen, before a date is picked
