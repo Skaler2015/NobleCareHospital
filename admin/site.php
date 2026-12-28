@@ -5,7 +5,7 @@ declare(strict_types=1);
 if (!isset($me) || $me['role'] !== 'owner') { http_response_code(404); exit; }
 
 require __DIR__ . '/texts.php';
-const DEPT_ICONS = ['steth' => 'स्टेथोस्कोप (कोई भी विभाग)', 'heart' => 'दिल', 'baby' => 'माँ और बच्चा', 'bone' => 'हड्डी', 'surgery' => 'ऑपरेशन', 'physio' => 'कसरत', 'lab' => 'जाँच', 'pill' => 'दवा', 'bed' => 'भर्ती'];
+const DEPT_ICONS = ['steth' => 'स्टेथोस्कोप (कोई भी विभाग)', 'heart' => 'दिल', 'baby' => 'माँ और बच्चा', 'bone' => 'हड्डी', 'surgery' => 'ऑपरेशन', 'physio' => 'कसरत', 'lab' => 'जाँच', 'pill' => 'दवा', 'drop' => 'खून', 'bed' => 'भर्ती'];
 const NEW_URGENT = ['साँस लेने में तकलीफ़, सीने में तेज़ दर्द, बेहोशी या बहुत खून बहने पर OPD का इंतज़ार न करें, तुरंत कॉल करें।', 'Do not wait for the OPD if there is trouble breathing, severe chest pain, fainting or heavy bleeding. Call at once.'];
 
 /** Back to a form with a message; what was typed is kept. */
@@ -27,11 +27,12 @@ function web_name(string $en, array $taken): string {
 function site_diff(array $a, array $b): array {
     $o = []; $A = array_column($a['doctors'], null, 'slug'); $B = array_column($b['doctors'], null, 'slug');
     foreach ($B as $s => $d) {
-        if (!isset($A[$s])) { $o[] = 'डॉक्टर जुड़े: ' . $d['name'][0] . ' (' . $b['depts'][$d['dept']][0] . ')'; continue; }
+        if (!isset($A[$s])) { $o[] = 'डॉक्टर जुड़े: ' . $d['name'][0] . ' (' . $b['depts'][$d['dept']][0] . ($d['also'] !== '' ? ', ' . $b['depts'][$d['also']][0] : '') . ')'; continue; }
         $w = [];
         if ($A[$s]['name'] !== $d['name']) $w[] = 'नाम बदला';
         if ($A[$s]['speciality'] !== $d['speciality']) $w[] = 'विशेषज्ञता बदली';
         if ($A[$s]['dept'] !== $d['dept']) $w[] = 'विभाग अब ' . $b['depts'][$d['dept']][0];
+        if ($A[$s]['also'] !== $d['also']) $w[] = $d['also'] === '' ? 'दूसरा विभाग हटा' : 'दूसरा विभाग ' . $b['depts'][$d['also']][0];
         if ($w) $o[] = $d['name'][0] . ': ' . implode(', ', $w);
     }
     foreach (array_diff_key($A, $B) as $d) $o[] = 'डॉक्टर हटे: ' . $d['name'][0];
@@ -103,9 +104,10 @@ function site_action(string $do, string $slug): void {
     if ($do === 'sitedoc') {
         $old = $slug !== '' ? find_doctor($c, $slug) : null; $back = 'p=sitedoc' . ($slug !== '' ? '&slug=' . $slug : '');
         if ($slug !== '' && !$old) go('p=site');
-        $new = ['name' => [str('name_hi', 60), str('name_en', 60)], 'dept' => str('dept', 60), 'speciality' => [str('spec_hi', 80), str('spec_en', 80)]];
+        $new = ['name' => [str('name_hi', 60), str('name_en', 60)], 'dept' => str('dept', 60), 'also' => str('also', 60), 'speciality' => [str('spec_hi', 80), str('spec_en', 80)]];
         if (mb_strlen($new['name'][0]) < 3 || mb_strlen($new['name'][1]) < 3) retry($back, 'डॉक्टर का नाम हिंदी और English दोनों में लिखें।');
         if (!isset($c['depts'][$new['dept']])) retry($back, 'विभाग चुनें।');
+        if (!isset($c['depts'][$new['also']]) || $new['also'] === $new['dept']) $new['also'] = '';
         if ($new['speciality'][0] === '' || $new['speciality'][1] === '') retry($back, 'विशेषज्ञता हिंदी और English दोनों में लिखें।');
         if ($slug === '') {
             $slug = web_name($new['name'][1], array_merge(array_column($built['doctors'], 'slug'), array_keys($ch['doctors'] ?? []), array_keys(site_changes('live')['doctors'] ?? [])));
@@ -157,7 +159,7 @@ function site_action(string $do, string $slug): void {
     }
     if ($do === 'sitedeptgone') {
         if (empty($ch['depts'][$slug]['new'])) go('p=site', 'यह विभाग वेबसाइट के लेखों से जुड़ा है, इसलिए यहाँ से नहीं हटता।', true);
-        if (in_array($slug, array_column($c['doctors'], 'dept'), true)) go('p=site', 'पहले इस विभाग के डॉक्टरों का विभाग बदलें या उन्हें हटाएँ।', true);
+        if (array_filter($c['doctors'], fn($d) => in_dept($d, $slug))) go('p=site', 'पहले इस विभाग के डॉक्टरों का विभाग बदलें या उन्हें हटाएँ।', true);
         unset($ch['depts'][$slug]); keep_draft($ch); go('p=site', 'विभाग हटा दिया।');
     }
     if ($do === 'sitelook') {
@@ -230,9 +232,9 @@ function site_page(string $p, string $slug): void {
             . field('place_hi', 'पता (हिंदी)', $f('place_hi', $h['place'][0]), 'सिर्फ़ जगह लिखें। "सीकर, राजस्थान" अपने आप जुड़ता है।', 'text', 'required') . field('place_en', 'पता (English)', $f('place_en', $h['place'][1]), '', 'text', 'required') . '<button class="btn main">सेव करें</button></form><p><small>नई बुकिंग की सूचना किस नंबर और ईमेल पर आए, यह "WhatsApp सूचना" और "अस्पताल की जानकारी" में बदलता है। शेयर करने पर दिखने वाली तस्वीर और छपे हुए पोस्टर में पुराना नंबर रहेगा, उन्हें अलग से बदलवाएँ।</small></p>', 'site');
     }
     if ($p === 'sitedoc') {
-        $d = $slug !== '' ? find_doctor($c, $slug) ?? go('p=site') : ['name' => ['', ''], 'dept' => '', 'speciality' => ['', '']]; $f = fn($k, $v) => $old[$k] ?? $v;
+        $d = $slug !== '' ? find_doctor($c, $slug) ?? go('p=site') : ['name' => ['', ''], 'dept' => '', 'also' => '', 'speciality' => ['', '']]; $f = fn($k, $v) => $old[$k] ?? $v;
         page($slug !== '' ? $d['name'][0] : 'नए डॉक्टर जोड़ें', '<form method="post" class="box">' . act('sitedoc') . $id($slug) . field('name_hi', 'नाम (हिंदी)', $f('name_hi', $d['name'][0]), 'जैसे डॉ. महेश राव', 'text', 'required maxlength="60"') . field('name_en', 'नाम (English)', $f('name_en', $d['name'][1]), 'जैसे Dr. Mahesh Rao। WhatsApp बॉट में पहले 24 अक्षर दिखते हैं।', 'text', 'required maxlength="60"')
-            . '<div class="f"><label for="dept">विभाग</label><select id="dept" name="dept" required>' . options(['' => 'चुनें'] + array_map(fn($n) => $n[0], $c['depts']), $f('dept', $d['dept'])) . '</select></div>' . field('spec_hi', 'विशेषज्ञता (हिंदी)', $f('spec_hi', $d['speciality'][0]), 'जैसे जनरल सर्जरी', 'text', 'required maxlength="80"') . field('spec_en', 'विशेषज्ञता (English)', $f('spec_en', $d['speciality'][1]), 'जैसे General Surgery', 'text', 'required maxlength="80"')
+            . '<div class="f"><label for="dept">विभाग</label><select id="dept" name="dept" required>' . options(['' => 'चुनें'] + array_map(fn($n) => $n[0], $c['depts']), $f('dept', $d['dept'])) . '</select></div><div class="f"><label for="also">दूसरा विभाग (ज़रूरी नहीं)</label><select id="also" name="also">' . options(['' => 'कोई नहीं'] + array_map(fn($n) => $n[0], $c['depts']), $f('also', $d['also'])) . '</select><small>एक ही डॉक्टर दो विभागों में देखते हों तभी चुनें।</small></div>' . field('spec_hi', 'विशेषज्ञता (हिंदी)', $f('spec_hi', $d['speciality'][0]), 'जैसे जनरल सर्जरी', 'text', 'required maxlength="80"') . field('spec_en', 'विशेषज्ञता (English)', $f('spec_en', $d['speciality'][1]), 'जैसे General Surgery', 'text', 'required maxlength="80"')
             . '<button class="btn main">सेव करें</button></form>' . ($slug !== '' ? '<p><a href="./?p=doctor&amp;slug=' . e($slug) . '">OPD का समय, डिग्री और फ़ोटो बदलें</a></p>' . $small('sitedocgone', $slug, 'इन डॉक्टर को वेबसाइट से हटाएँ', $d['name'][0] . ' को वेबसाइट से हटाना है?') : ''), 'site');
     }
     if ($p === 'sitedept') {
@@ -260,7 +262,7 @@ function site_page(string $p, string $slug): void {
     $h .= '</div><h2 id="contact">फ़ोन और पता</h2><ul class="plist"><li><span><b>' . e($o['phone']) . '</b> · WhatsApp ' . e($o['wa']) . '<br><small>' . e($o['email']) . ' · ' . e($o['place'][0]) . ', सीकर</small></span><a class="btn line sm" href="./?p=sitecontact">बदलें</a></li></ul>';
     $h .= '<h2 id="doctors">डॉक्टर</h2><ul class="plist">';
     $was = array_column($live['doctors'], 'slug');
-    foreach ($c['doctors'] as $d) $h .= '<li><span><b>' . e($d['name'][0]) . '</b>' . (in_array($d['slug'], $was, true) ? '' : ' <span class="tag">नए</span>') . '<br><small>' . e($c['depts'][$d['dept']][0]) . ' · ' . e($d['speciality'][0]) . '</small></span><a class="btn line sm" href="./?p=sitedoc&amp;slug=' . e($d['slug']) . '">बदलें</a></li>';
+    foreach ($c['doctors'] as $d) $h .= '<li><span><b>' . e($d['name'][0]) . '</b>' . (in_array($d['slug'], $was, true) ? '' : ' <span class="tag">नए</span>') . '<br><small>' . e($c['depts'][$d['dept']][0] . ($d['also'] !== '' ? ', ' . $c['depts'][$d['also']][0] : '')) . ' · ' . e($d['speciality'][0]) . '</small></span><a class="btn line sm" href="./?p=sitedoc&amp;slug=' . e($d['slug']) . '">बदलें</a></li>';
     foreach ($c['gone'] as $d) $h .= '<li class="gone"><span>' . e($d['name'][0]) . '<br><small>' . (in_array($d['slug'], $was, true) ? 'वेबसाइट पर डालते ही हट जाएँगे' : 'वेबसाइट से हटे हुए') . '</small></span>' . $small('sitedocback', $d['slug'], 'वापस रखें') . '</li>';
     $h .= '</ul><p class="gap"><a class="btn main sm" href="./?p=sitedoc">नए डॉक्टर जोड़ें</a></p><h2 id="depts">विभाग और सुविधाएँ</h2><ul class="plist">';
     foreach ($c['departments'] as $d) $h .= '<li><span><b>' . e($d['name'][0]) . '</b>' . (isset($live['depts'][$d['slug']]) ? '' : ' <span class="tag">नया</span>') . '<br><small>' . e($d['line'][0]) . '</small></span><a class="btn line sm" href="./?p=sitedept&amp;slug=' . e($d['slug']) . '">बदलें</a></li>';

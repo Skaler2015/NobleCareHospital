@@ -104,7 +104,8 @@ function merge_content(array $c, array $ch): array {
     $h = contact_forms(array_replace($c['hospital'], $ch['contact'] ?? []));
     $care = $fac = [];
     $depts = $c['departments'];
-    foreach ($ch['depts'] ?? [] as $slug => $d) if (!empty($d['new'])) $depts[] = ['slug' => $slug] + $d + ['emergency' => false];
+    $built = array_column($depts, 'slug'); // one that has since been built in keeps its place
+    foreach ($ch['depts'] ?? [] as $slug => $d) if (!empty($d['new']) && !in_array($slug, $built, true)) $depts[] = ['slug' => $slug] + $d + ['emergency' => false];
     foreach ($depts as $d) {
         $d = array_replace($d, $ch['depts'][$d['slug']] ?? []) + ['article' => ['', '']];
         $d['intro'] = str_replace('{phone}', $h['phone'], $d['intro']);
@@ -113,10 +114,13 @@ function merge_content(array $c, array $ch): array {
     $depts = array_merge($care, $fac);
     $docs = $gone = [];
     $all = $c['doctors'];
-    foreach ($ch['doctors'] ?? [] as $slug => $d) if (!empty($d['new'])) $all[] = ['slug' => $slug] + $d;
+    $built = array_column($all, 'slug');
+    foreach ($ch['doctors'] ?? [] as $slug => $d) if (!empty($d['new']) && !in_array($slug, $built, true)) $all[] = ['slug' => $slug] + $d;
     $known = array_column($depts, null, 'slug');
     foreach ($all as $d) {
         $d = array_replace($d, $ch['doctors'][$d['slug']] ?? []);
+        if (!isset($known[$d['also'] ?? '']) || $d['also'] === $d['dept']) $d['also'] = '';
+        if (!isset($known[$d['dept']]) && $d['also'] !== '') { $d['dept'] = $d['also']; $d['also'] = ''; }
         if (!empty($d['gone']) || !isset($known[$d['dept']])) $gone[] = $d; else $docs[] = $d;
     }
     // Schemes, health articles (newest first) and questions
@@ -161,6 +165,10 @@ function find_doctor(array $c, string $slug): ?array { foreach ($c['doctors'] as
 function doctor(string $slug): ?array { return find_doctor(content(), $slug); }
 /** Also finds a doctor who has left, for the name on old bookings. */
 function any_doctor(string $slug): ?array { return doctor($slug) ?? find_doctor(['doctors' => content()['gone']], $slug); }
+/** A doctor can sit in two departments: dept and also. */
+function in_dept(array $d, string $dept): bool { return $dept !== '' && ($d['dept'] === $dept || ($d['also'] ?? '') === $dept); }
+/** The department a booking belongs to: the one asked for if the doctor sits there, else the first. */
+function booked_dept(?array $d, string $want): string { return !$d ? '' : (in_dept($d, $want) ? $want : $d['dept']); }
 function dept_name(string $slug, int $l = 0): string { return content()['depts'][$slug][$l] ?? ''; }
 function h_phone(): string { return content()['hospital']['phone']; }
 /** The hospital's own WhatsApp for patients. A landline here is the bot's number, so then the usual mobile is given. */

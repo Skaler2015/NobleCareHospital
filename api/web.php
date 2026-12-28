@@ -12,11 +12,11 @@ const NO_NAMES = ['नाम फ़ोन पर पूछें', 'please ask b
 /** Everything a template can ask for. */
 function web_vars(array $c): array {
     $by = array_column($c['departments'], null, 'slug');
-    $docs = array_map(fn($d) => $d + ['x' => $by[$d['dept']]], $c['doctors']);
+    $docs = array_map(fn($d) => $d + ['x' => $by[$d['dept']], 'y' => $by[$d['also']] ?? null], $c['doctors']);
     $names = [];
     $say = fn(array $list, int $l) => $list ? implode(', ', array_map(fn($d) => $d['name'][$l], $list)) : NO_NAMES[$l];
     foreach ([0, 1] as $l) {
-        foreach ($by as $s => $x) $names["docs:$s"][$l] = $say(array_values(array_filter($docs, fn($d) => $d['dept'] === $s)), $l);
+        foreach ($by as $s => $x) $names["docs:$s"][$l] = $say(array_values(array_filter($docs, fn($d) => in_dept($d, $s))), $l);
         foreach (['care' => false, 'facility' => true] as $k => $f) $names["depts:$k"][$l] = $say(array_values(array_filter($c['departments'], fn($d) => $d['facility'] === $f)), $l);
     }
     $v = ['h' => $c['hospital'], 'dept' => $by, 'docs' => $docs, 'names' => $names, 'icons' => $c['icons'], 'schemes' => $c['schemes'], 'posts' => [], 'faqs' => [], 'qa' => []];
@@ -41,10 +41,10 @@ function web_list(array $v, string $what): array {
     [$kind, $arg] = explode(':', $what, 2) + [1 => ''];
     if ($kind === 'docs') {
         if ($arg !== '' && $arg[0] === '@') $arg = web_get($v, substr($arg, 1));
-        return $arg === '' ? $v['docs'] : array_values(array_filter($v['docs'], fn($d) => $d['dept'] === $arg));
+        return $arg === '' ? $v['docs'] : array_values(array_filter($v['docs'], fn($d) => in_dept($d, $arg)));
     }
     if ($kind === 'depts') {
-        $used = array_column($v['docs'], 'dept');
+        $used = array_merge(array_column($v['docs'], 'dept'), array_column($v['docs'], 'also'));
         return array_values(array_filter($v['dept'], fn($x) => match ($arg) { 'all' => true, 'clinical' => in_array($x['slug'], $used, true), 'care' => !$x['facility'], 'facility' => $x['facility'] }));
     }
     return $arg !== '' ? $v[$kind][(int)$arg] : web_get($v, $what);

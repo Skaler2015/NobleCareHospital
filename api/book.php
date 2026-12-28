@@ -10,7 +10,7 @@ if ($a['phone'] === '') json_out(['error' => 'phone'], 422);
 if ($a['date'] !== '' && (!is_date($a['date']) || $a['date'] < date('Y-m-d') || $a['date'] > date('Y-m-d', strtotime('+60 days')))) json_out(['error' => 'date'], 422);
 if (str('consent') !== '1') json_out(['error' => 'consent'], 422);
 $d = doctor($a['doctor']);
-if ($d) $a['dept'] = $d['dept']; else $a['doctor'] = '';
+if ($d) $a['dept'] = booked_dept($d, $a['dept']); else $a['doctor'] = '';
 if (dept_name($a['dept']) === '') $a['dept'] = '';
 if (!allow('book|' . client(), 10, 3600) || !allow('book-day', 400, 86400)) json_out(['error' => 'busy'], 429);
 if ((int)q("SELECT COUNT(*) FROM appts WHERE phone=? AND created>=? AND status IN ('new','confirmed')", [$a['phone'], date('Y-m-d H:i:s', time() - 86400)])->fetchColumn() >= 4) json_out(['error' => 'many'], 429);

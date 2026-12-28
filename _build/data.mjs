@@ -35,6 +35,7 @@ export const activeSchemes = [];
 
 // degree: 'MBBS, MS (Ortho)', reg: 'RMC 12345', experience: ['12 वर्ष', '12 years'],
 // opd: ['सोम से शनि, सुबह 10 से दोपहर 2', 'Mon to Sat, 10 am to 2 pm']
+// also: 'haematology' = वही डॉक्टर जिस दूसरे विभाग में भी देखते हैं (ज़रूरी नहीं)
 // फ़ोटो: images/doctors/<slug>.jpg
 export const doctors = [
   { slug: 'dr-d-p-choudhary', name: ['डॉ. डी. पी. चौधरी', 'Dr. D. P. Choudhary'], dept: 'orthopaedics',
@@ -49,6 +50,8 @@ export const doctors = [
     speciality: ['हृदय रोग', 'Cardiology'], degree: null, reg: null, experience: null, opd: null },
   { slug: 'dr-m-d-kajla', name: ['डॉ. एम. डी. काजला', 'Dr. M. D. Kajla'], dept: 'physiotherapy',
     speciality: ['फ़िज़ियोथेरेपी', 'Physiotherapy'], degree: null, reg: null, experience: null, opd: null },
+  { slug: 'dr-rakesh-choudhary', name: ['डॉ. राकेश चौधरी', 'Dr. Rakesh Choudhary'], dept: 'general-medicine', also: 'haematology',
+    speciality: ['जनरल मेडिसिन और रक्त रोग', 'General Medicine & Haematology'], degree: null, reg: null, experience: null, opd: null },
 ];
 
 // { name: ['..','..'], price: '₹999', tests: [['..','..'], ...] }

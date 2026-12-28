@@ -104,7 +104,7 @@ function bot_mine(string $to, string $phone): void {
     bot_text($to, '*' . bot_t('आपकी बुकिंग', 'Your bookings') . "*\n\n" . implode("\n\n", array_map(fn($a) => '*' . $a['ref'] . "*\n" . ($a['doctor'] !== '' ? bot_who($a['doctor']) : bot_t('डॉक्टर अस्पताल बताएगा', 'The hospital will advise which doctor')) . "\n" . ($a['date'] ? bot_day($a['date']) : bot_t('तारीख़ तय नहीं', 'Date not fixed')) . ($a['slot'] ? ', ' . bot_time($a['slot']) : '') . "\n" . $say[$a['status']], $rows)) . "\n\n" . bot_t('बदलने या रद्द करने के लिए ' . h_phone() . ' पर कॉल करें।', 'To change or cancel, call ' . h_phone() . '.'));
 }
 /** The departments that have a doctor, in the website's order. */
-function bot_dept_list(): array { return array_values(array_intersect(array_keys(content()['depts']), array_column(content()['doctors'], 'dept'))); }
+function bot_dept_list(): array { return array_values(array_intersect(array_keys(content()['depts']), array_merge(array_column(content()['doctors'], 'dept'), array_column(content()['doctors'], 'also')))); }
 function bot_depts(string $to, string $phone, string $first = ''): void {
     if (!booking_on()) { bot_drop($phone); bot_text($to, bot_t('ऑनलाइन बुकिंग अभी बंद है। अपॉइंटमेंट के लिए ' . h_phone() . ' पर कॉल करें।', 'Online booking is closed at the moment. Please call ' . h_phone() . ' for an appointment.')); return; }
     bot_keep($phone, 'dept', []);
@@ -116,7 +116,7 @@ function bot_depts(string $to, string $phone, string $first = ''): void {
 function bot_doctors(string $to, string $phone, string $dept, string $first = ''): void {
     if (!booking_on() || !in_array($dept, bot_dept_list(), true)) { bot_depts($to, $phone); return; }
     bot_keep($phone, 'doctor', ['dept' => $dept]);
-    $rows = array_map(fn($d) => ['d:' . $d['slug'], $d['name'][bot_l()], $d['speciality'][bot_l()]], array_slice(array_values(array_filter(content()['doctors'], fn($d) => $d['dept'] === $dept)), 0, 9));
+    $rows = array_map(fn($d) => ['d:' . $d['slug'], $d['name'][bot_l()], $d['speciality'][bot_l()]], array_slice(array_values(array_filter(content()['doctors'], fn($d) => in_dept($d, $dept))), 0, 9));
     $rows[] = ['book', bot_t('दूसरा विभाग चुनें', 'Other departments')];
     bot_list($to, ($first !== '' ? $first . "\n\n" : '') . '*' . dept_name($dept, bot_l()) . "*\n" . bot_t('किस डॉक्टर को दिखाना है?', 'Which doctor do you want to see?'), bot_t('डॉक्टर चुनें', 'Choose doctor'), $rows);
 }
@@ -136,7 +136,7 @@ function bot_dates(string $to, string $phone, array $d, string $from = '', strin
     [$rows, $next] = bot_days($d['doctor'], $from);
     $who = doctor($d['doctor'])['name'][bot_l()] ?? '';
     if (!$rows) { bot_depts($to, $phone, bot_t(($who ?: 'अस्पताल') . ' के लिए अभी ऑनलाइन कोई दिन ख़ाली नहीं है। ' . h_phone() . ' पर पूछें या दोबारा चुनें।', 'No day is free online for ' . ($who ?: 'the hospital') . ' right now. Call ' . h_phone() . ' or choose again.')); return; }
-    bot_keep($phone, 'date', ['doctor' => $d['doctor']]);
+    bot_keep($phone, 'date', ['doctor' => $d['doctor'], 'dept' => $d['dept'] ?? '']);
     if ($next !== '') $rows[] = ['t+:' . $next, bot_t('और आगे की तारीख़ें', 'Later dates')];
     $off = $who === '' ? [] : q('SELECT d1,d2 FROM leaves WHERE slug=? AND d2>=? AND d1<=? ORDER BY d1 LIMIT 3', [$d['doctor'], date('Y-m-d'), date('Y-m-d', strtotime('+14 days'))])->fetchAll();
     $away = implode("\n", array_map(function ($l) use ($who) {
@@ -152,7 +152,7 @@ function bot_slots(string $to, string $phone, array $d, string $from = '', strin
     $left = array_values(array_filter($s['slots'], fn($t) => $t >= $from)) ?: $s['slots'];
     $rows = array_map(fn($t) => ['s:' . $t, bot_time($t)], array_slice($left, 0, 9));
     if (count($left) > 9) $rows[] = ['s+:' . $left[9], bot_t('और बाद के समय', 'Later times')];
-    bot_keep($phone, 'slot', ['doctor' => $d['doctor'], 'date' => $d['date']]);
+    bot_keep($phone, 'slot', ['doctor' => $d['doctor'], 'dept' => $d['dept'] ?? '', 'date' => $d['date']]);
     bot_list($to, ($first !== '' ? $first . "\n\n" : '') . '*' . bot_day($d['date']) . "*\n" . bot_t('किस समय आना है?', 'What time do you want to come?'), bot_t('समय चुनें', 'Choose time'), $rows);
 }
 function bot_ask_name(string $to, string $phone, array $d, string $first = ''): void {
@@ -162,7 +162,7 @@ function bot_ask_name(string $to, string $phone, array $d, string $first = ''): 
 function bot_sign(array $d): string { return substr(hash('sha256', json_encode([$d['doctor'], $d['date'], $d['slot'], $d['name']])), 0, 12); }
 function bot_confirm(string $to, string $phone, array $d): void {
     bot_keep($phone, 'confirm', $d);
-    $dept = dept_name(doctor($d['doctor'])['dept'] ?? '', bot_l());
+    $dept = dept_name(booked_dept(doctor($d['doctor']), $d['dept'] ?? ''), bot_l());
     bot_buttons($to, '*' . bot_t('एक बार देख लें', 'Please check once') . "*\n\n*" . bot_t('मरीज़', 'Patient') . ":* {$d['name']}\n" . ($dept !== '' ? '*' . bot_t('विभाग', 'Department') . ":* $dept\n" : '') . '*' . bot_t('डॉक्टर', 'Doctor') . ':* ' . bot_who($d['doctor']) . "\n*" . bot_t('तारीख़', 'Date') . ':* ' . bot_day($d['date']) . "\n*" . bot_t('समय', 'Time') . ':* ' . ($d['slot'] ? bot_time($d['slot']) : bot_t('अस्पताल बताएगा', 'The hospital will tell you')) . "\n*" . bot_t('मोबाइल', 'Mobile') . ":* $phone\n\n" . bot_t("\"सहमत हूँ\" दबाने पर यह जानकारी अस्पताल सेव करेगा और डॉक्टर को भेजेगा।\nप्राइवेसी पॉलिसी: https://noblecarehospital.com/privacy.html", "When you press \"Agree\", the hospital will save these details and send them to the doctor.\nPrivacy policy: https://noblecarehospital.com/en/privacy.html"),
         ['ok:' . bot_sign($d) => bot_t('सहमत हूँ, बुक करें', 'Agree and book'), 'book' => bot_t('बदलें', 'Change'), 'stop' => bot_t('रहने दें', 'Do not book')]);
 }
@@ -171,7 +171,7 @@ function bot_book(string $to, string $phone, array $d, bool $test): void {
     if ((int)q("SELECT COUNT(*) FROM appts WHERE phone=? AND created>=? AND status IN ('new','confirmed')", [$phone, date('Y-m-d H:i:s', time() - 86400)])->fetchColumn() >= 4 || !allow('book-day', 400, 86400)) {
         bot_drop($phone); bot_text($to, bot_t('इस नंबर से आज और बुकिंग नहीं हो सकती। ' . h_phone() . ' पर कॉल करें।', 'No more bookings can be made from this number today. Please call ' . h_phone() . '.')); return;
     }
-    $a = ['name' => $d['name'], 'phone' => $phone, 'dept' => doctor($d['doctor'])['dept'] ?? '', 'doctor' => $d['doctor'], 'date' => $d['date'], 'slot' => $d['slot'], 'note' => $test ? '[WhatsApp बॉट की जाँच]' : '[WhatsApp से बुकिंग]', 'lang' => bot_lang()];
+    $a = ['name' => $d['name'], 'phone' => $phone, 'dept' => booked_dept(doctor($d['doctor']), $d['dept'] ?? ''), 'doctor' => $d['doctor'], 'date' => $d['date'], 'slot' => $d['slot'], 'note' => $test ? '[WhatsApp बॉट की जाँच]' : '[WhatsApp से बुकिंग]', 'lang' => bot_lang()];
     purge();
     $r = book($a);
     if (($r['error'] ?? '') === 'slot') { bot_slots($to, $phone, $d, '', bot_t('यह समय अभी-अभी भर गया। दूसरा समय चुनें।', 'This time was just taken. Please choose another.')); return; }
@@ -235,16 +235,16 @@ function bot_handle(array $m): void {
         [$k, $v] = explode(':', $tap, 2) + ['', ''];
         if ($k === 'p' && $v === 'any') { bot_dates($to, $phone, ['doctor' => '']); return; }
         if ($k === 'p' && in_array($v, bot_dept_list(), true)) { bot_doctors($to, $phone, $v); return; }
-        if ($k === 'd' && doctor($v)) { bot_dates($to, $phone, ['doctor' => $v]); return; }
+        if ($k === 'd' && doctor($v)) { bot_dates($to, $phone, ['doctor' => $v, 'dept' => $d['dept'] ?? '']); return; }
         if (isset($d['doctor']) && ($k === 't' || $k === 't+') && is_date($v)) {
             if ($k === 't+') { bot_dates($to, $phone, $d, $v); return; }
             if ($v < date('Y-m-d') || $v > date('Y-m-d', strtotime('+60 days'))) { bot_dates($to, $phone, $d); return; }
-            bot_slots($to, $phone, ['doctor' => $d['doctor'], 'date' => $v]); return;
+            bot_slots($to, $phone, ['doctor' => $d['doctor'], 'dept' => $d['dept'] ?? '', 'date' => $v]); return;
         }
         if (isset($d['date']) && ($k === 's' || $k === 's+') && is_time($v)) {
             if ($k === 's+') { bot_slots($to, $phone, $d, $v); return; }
             if (!in_array($v, slots($d['doctor'], $d['date'])['slots'], true)) { bot_slots($to, $phone, $d, '', bot_t('यह समय अब ख़ाली नहीं है। दूसरा समय चुनें।', 'This time is no longer free. Please choose another.')); return; }
-            bot_ask_name($to, $phone, ['doctor' => $d['doctor'], 'date' => $d['date'], 'slot' => $v]); return;
+            bot_ask_name($to, $phone, ['doctor' => $d['doctor'], 'dept' => $d['dept'] ?? '', 'date' => $d['date'], 'slot' => $v]); return;
         }
         if ($k === 'ok' && $step === 'confirm' && hash_equals(bot_sign($d), $v)) { bot_book($to, $phone, $d, $mode === 'test'); return; }
         // A button from an older message

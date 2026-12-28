@@ -75,6 +75,8 @@
   window.addEventListener('scroll', function () { up.hidden = window.scrollY < 700; }, { passive: true });
 
   // Doctor filter
+  // A doctor can sit in more than one department: data-dept="general-medicine haematology"
+  var sits = function (el, dep) { return (el.dataset.dept || '').split(' ').indexOf(dep) >= 0; };
   var filters = $('.filters');
   if (filters) {
     filters.hidden = false;
@@ -82,7 +84,7 @@
       var b = e.target.closest('button');
       if (!b) return;
       $$('button', filters).forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
-      $$('.doc').forEach(function (c) { c.hidden = !!b.dataset.f && c.dataset.dept !== b.dataset.f; });
+      $$('.doc').forEach(function (c) { c.hidden = !!b.dataset.f && !sits(c, b.dataset.f); });
     });
   }
 
@@ -336,14 +338,14 @@
   var everyone = $$('option', f.doctor);
   var ours = function () {
     var dep = f.dept.value, was = f.doctor.value;
-    f.doctor.replaceChildren.apply(f.doctor, everyone.filter(function (o) { return !o.value || !dep || o.dataset.dept === dep; }));
+    f.doctor.replaceChildren.apply(f.doctor, everyone.filter(function (o) { return !o.value || !dep || sits(o, dep); }));
     f.doctor.value = was;
     if (f.doctor.selectedIndex < 0) f.doctor.selectedIndex = 0;
     return f.doctor.value !== was;
   };
   f.dept.addEventListener('change', function () { if (ours()) times(); });
   // Choosing a doctor first fills in the department and keeps the full list, so another doctor is still one tap away
-  f.doctor.addEventListener('change', function () { var d = f.doctor.selectedOptions[0].dataset.dept; if (d) f.dept.value = d; times(); });
+  f.doctor.addEventListener('change', function () { var o = f.doctor.selectedOptions[0]; if (o.dataset.dept && !sits(o, f.dept.value)) f.dept.value = o.dataset.dept.split(' ')[0]; times(); });
   window.addEventListener('pageshow', ours);
   ours();
   f.date.addEventListener('change', times);

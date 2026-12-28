@@ -153,7 +153,7 @@ if ($do !== '') {
         $a = q('SELECT * FROM appts WHERE id=?', [$id])->fetch(); $d = str('date', 10); $t = str('slot', 5); $doc = str('doctor', 60);
         if (!$a || !is_date($d) || ($t !== '' && !is_time($t)) || ($doc !== '' && !doctor($doc))) go('p=edit&id=' . $id, 'तारीख़ और समय ठीक से भरें।', true);
         // A changed booking has not been told to the doctor yet
-        q("UPDATE appts SET date=?, slot=?, doctor=?, dept=?, wa_state='', wa_at='', wa_err='' WHERE id=?", [$d, $t, $doc, $doc ? doctor($doc)['dept'] : $a['dept'], $id]);
+        q("UPDATE appts SET date=?, slot=?, doctor=?, dept=?, wa_state='', wa_at='', wa_err='' WHERE id=?", [$d, $t, $doc, $doc ? booked_dept(doctor($doc), $a['dept']) : $a['dept'], $id]);
         audit($a['ref'] . ' बदला: ' . dmy($d) . ' ' . $t); go('p=edit&id=' . $id, 'बदल दिया गया।');
     }
     if ($do === 'add') {
