@@ -14,6 +14,15 @@ const out = path.resolve(process.argv[2] || root);
 const H = D.hospital;
 const icons = JSON.parse(fs.readFileSync(path.join(here, 'icons.json'), 'utf8'));
 const voiceWords = JSON.parse(fs.readFileSync(path.join(here, 'voice.json'), 'utf8')); // choices in the complaint form and in the panel
+// Statcounter, the visitor counter of the hospital's own account. Its cookie is switched off, as the privacy page says.
+// Not on pages where people look up a booking, search an illness, or send an application or a complaint.
+const counter = `<!-- Statcounter -->
+<script>var sc_project=13384102,sc_invisible=1,sc_security="a6ce9ae1",sc_client_storage="disabled";</script>
+<script src="https://www.statcounter.com/counter/counter.js" async></script>
+<noscript><div class="statcounter"><a title="Web Analytics Made Easy - Statcounter" href="https://statcounter.com/" target="_blank" rel="noopener"><img class="statcounter" src="https://c.statcounter.com/13384102/0/a6ce9ae1/1/" alt="Web Analytics Made Easy - Statcounter" referrerpolicy="no-referrer-when-downgrade"></a></div></noscript>
+<!-- End of Statcounter -->
+`;
+const uncounted = ['search.html', 'my-appointment.html', 'job-apply.html', 'feedback.html'];
 const jobWords = JSON.parse(fs.readFileSync(path.join(here, 'jobs.json'), 'utf8')); // choices in the job form and in the panel
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -240,7 +249,7 @@ ${o.body}
 <nav class="dock" aria-label="${T('तुरंत संपर्क', 'Quick contact')}"><a href="${H.phoneLink}">${icon('phone')}${T('कॉल', 'Call')}</a><a href="${WA}">${icon('whatsapp')}WhatsApp</a><a class="on" href="${bookHref}">${icon('calendar')}${t(U.bookShort)}</a></nav>
 <nav class="fabs" aria-label="${T('WhatsApp और ऊपर जाएँ', 'WhatsApp and back to top')}"><a href="${WA}" aria-label="${T('WhatsApp पर लिखें', 'Message on WhatsApp')}">${icon('whatsapp')}</a><button type="button" class="totop" aria-label="${T('ऊपर जाएँ', 'Back to top')}" hidden>${icon('up')}</button></nav>
 <script src="${rel(p, 'js/main.js')}?v=${assetVer.js}" defer></script>
-</body>
+${uncounted.includes(file) ? '' : counter}</body>
 </html>
 `;
     const f = tpl ? path.join(out, 'api/tpl', p.replace(/\uE000[^\uE001]*\uE001/g, '_')) : path.join(out, p);
