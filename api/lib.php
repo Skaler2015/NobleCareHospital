@@ -267,6 +267,10 @@ function refs(string $typed): array {
     return $out;
 }
 
+/** Bookings with a doctor and a date are confirmed by themselves, unless the owner switched that off. A video visit still needs its link sent by hand. */
+function auto_ok(): bool { return setting('auto_ok', '1') === '1'; }
+function first_status(array $a): string { return auto_ok() && $a['doctor'] !== '' && $a['date'] !== '' && !str_contains($a['note'], '[वीडियो परामर्श]') ? 'confirmed' : 'new'; }
+
 /** Saves a booking inside one write lock, so two people can never take the last place. */
 function book(array $a): array {
     db()->exec('BEGIN IMMEDIATE');
@@ -277,11 +281,11 @@ function book(array $a): array {
             if ($s['state'] === 'open' && !in_array($a['slot'], $s['slots'], true)) { db()->exec('ROLLBACK'); return ['error' => 'slot']; }
             if ($s['state'] === 'unknown') $a['slot'] = '';
         } else $a['slot'] = '';
-        $ref = new_ref();
+        $ref = new_ref(); $a['status'] ??= first_status($a);
         q('INSERT INTO appts(ref,created,name,phone,dept,doctor,date,slot,note,lang,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-            [$ref, date('Y-m-d H:i:s'), $a['name'], $a['phone'], $a['dept'], $a['doctor'], $a['date'], $a['slot'], $a['note'], $a['lang'], $a['status'] ?? 'new']);
+            [$ref, date('Y-m-d H:i:s'), $a['name'], $a['phone'], $a['dept'], $a['doctor'], $a['date'], $a['slot'], $a['note'], $a['lang'], $a['status']]);
         db()->exec('COMMIT');
-        return ['ref' => $ref, 'slot' => $a['slot']];
+        return ['ref' => $ref, 'slot' => $a['slot'], 'status' => $a['status']];
     } catch (Throwable $e) { try { db()->exec('ROLLBACK'); } catch (Throwable) {} throw $e; }
 }
 
@@ -291,7 +295,7 @@ function notify(string $ref, array $a): void {
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
     $d = any_doctor($a['doctor']);
     $body = "वेबसाइट से नया अपॉइंटमेंट आया है।\n\nबुकिंग नंबर: $ref\nविभाग: " . (dept_name($a['dept']) ?: 'सलाह चाहिए') . "\nडॉक्टर: " . ($d ? $d['name'][0] : 'कोई भी')
-        . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\nमरीज़ की जानकारी देखने और पक्का करने के लिए:\nhttps://noblecarehospital.com/admin/\n";
+        . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\n" . (($a['status'] ?? 'new') === 'confirmed' ? 'यह अपने आप पक्का हो गया है। मरीज़ की जानकारी देखने के लिए:' : 'मरीज़ की जानकारी देखने और पक्का करने के लिए:') . "\nhttps://noblecarehospital.com/admin/\n";
     @mail($to, '=?UTF-8?B?' . base64_encode("नया अपॉइंटमेंट $ref") . '?=', chunk_split(base64_encode($body)),
         "From: Noble Care Hospital <no-reply@noblecarehospital.com>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64");
 }

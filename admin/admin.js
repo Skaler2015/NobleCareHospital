@@ -89,6 +89,7 @@
   setInterval(function () {
     fetch('./?p=ping').then(function (r) { return r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null; }).then(function (r) {
       if (!r) return;
+      var seen = +body.dataset.new; body.dataset.new = r.new;
       count(r.new);
       var fresh = r.last > last, moved = r.log !== +body.dataset.log;
       if (!fresh && !moved) return;
@@ -97,7 +98,7 @@
       if ($('[data-refresh]') && !busy) { location.reload(); return; }
       if (!fresh) return;
       var t = $('.toast.fresh') || document.createElement('a');
-      t.className = 'toast fresh'; t.href = './?p=appts&v=new'; t.textContent = 'नई बुकिंग आई है। देखने के लिए यहाँ दबाएँ।'; t.setAttribute('role', 'status'); body.append(t);
+      t.className = 'toast fresh'; t.href = './?p=appts&v=' + (r.new > seen ? 'new' : 'last'); t.textContent = 'नई बुकिंग आई है। देखने के लिए यहाँ दबाएँ।'; t.setAttribute('role', 'status'); body.append(t);
     }).catch(function () { /* tried again in half a minute */ });
   }, +(body.dataset.every || 30000));
 })();

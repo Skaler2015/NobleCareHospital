@@ -303,7 +303,7 @@ if ($do !== '') {
         $urls = ['review_url' => web_url('review_url'), 'pay_url' => web_url('pay_url')];
         db()->beginTransaction();
         foreach (['opd_hi' => 150, 'opd_en' => 150, 'established' => 4, 'beds' => 6, 'surgeries' => 12, 'rating_count' => 8, 'message_hi' => 3000, 'message_en' => 3000, 'message_by_hi' => 100, 'message_by_en' => 100] as $k => $n) set_setting($k, str($k, $n));
-        foreach ($urls + ['rating' => $rating, 'notify_email' => $mail ?: HOSPITAL_EMAIL, 'booking' => str('booking') === '1' ? '1' : '0', 'video' => str('video') === '1' ? '1' : '0'] as $k => $v) set_setting($k, $v);
+        foreach ($urls + ['rating' => $rating, 'notify_email' => $mail ?: HOSPITAL_EMAIL, 'booking' => str('booking') === '1' ? '1' : '0', 'video' => str('video') === '1' ? '1' : '0', 'auto_ok' => str('auto_ok') === '1' ? '1' : '0'] as $k => $v) set_setting($k, $v);
         $sel = is_array($_POST['schemes'] ?? null) ? $_POST['schemes'] : [];
         set_setting('schemes', implode(',', array_filter(array_column(content()['schemes'], 'slug'), fn($s) => in_array($s, $sel, true))));
         db()->commit();
@@ -330,10 +330,11 @@ function appt_rows(string $v, string $d, string $doc, string $s): array {
     $w = []; $a = [];
     if ($s !== '') { $w[] = '(name LIKE ? OR phone LIKE ? OR ref LIKE ?)'; $x = '%' . addcslashes($s, '%_') . '%'; array_push($a, $x, $x, $x); }
     elseif ($v === 'new') $w[] = "status='new'";
+    elseif ($v === 'last') { $w[] = 'created>=?'; $a[] = date('Y-m-d', strtotime('-3 days')); }
     elseif ($v === 'day') { $w[] = 'date=?'; $a[] = $d; }
     elseif ($v === 'next') { $w[] = "date>? AND status IN ('new','confirmed')"; $a[] = date('Y-m-d'); }
     if ($doc !== '') { $w[] = 'doctor=?'; $a[] = $doc; }
-    return q('SELECT * FROM appts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . ($v === 'new' && $s === '' ? 'id DESC' : "date, slot='', slot, id") . ' LIMIT 1000', $a)->fetchAll();
+    return q('SELECT * FROM appts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . (in_array($v, ['new', 'last'], true) && $s === '' ? 'id DESC' : "date, slot='', slot, id") . ' LIMIT 1000', $a)->fetchAll();
 }
 function wa_text(array $a): string {
     $d = any_doctor($a['doctor']); $en = $a['lang'] === 'en'; $l = (int)$en;
@@ -342,6 +343,7 @@ function wa_text(array $a): string {
     if ($d) $lines[] = ($en ? 'Doctor: ' : 'डॉक्टर: ') . $d['name'][$l];
     if ($a['date']) $lines[] = ($en ? 'Date: ' : 'तारीख़: ') . dmy($a['date']);
     if ($a['slot']) $lines[] = ($en ? 'Time: ' : 'समय: ') . date('g:i A', strtotime($a['slot']));
+    elseif ($a['status'] === 'confirmed') $lines[] = $en ? 'Time: please call before you come' : 'समय: आने से पहले फ़ोन पर पूछ लें';
     $lines[] = ($en ? 'Booking number: ' : 'बुकिंग नंबर: ') . $a['ref'];
     $lines[] = $en ? h_place(1) . ', Sikar. Phone ' . h_phone() : h_place() . ', सीकर। फ़ोन ' . h_phone();
     return implode("\n", $lines);
@@ -355,7 +357,7 @@ function wa_doctor_text(array $a): string {
 
 if (in_array($p, ['home', 'ping', 'print', 'patient', 'stats'], true)) require __DIR__ . '/home.php';
 if ($p === 'appts' || $p === 'csv') {
-    $v = in_array($get('v'), ['new', 'day', 'next', 'all'], true) ? $get('v') : 'new';
+    $v = in_array($get('v'), ['new', 'last', 'day', 'next', 'all'], true) ? $get('v') : (auto_ok() && !new_count() ? 'last' : 'new');
     $d = is_date($get('d')) ? $get('d') : date('Y-m-d'); $doc = doctor($get('doc')) ? $get('doc') : ''; $s = trim($get('q'));
     if (($digits = mobile($s)) !== '') $s = $digits;
     $rows = appt_rows($v, $d, $doc, $s);
@@ -367,7 +369,7 @@ if ($p === 'appts' || $p === 'csv') {
     }
     $n = new_count(); $today = date('Y-m-d');
     $h = '<div class="tabs">';
-    foreach (['new' => "नए ($n)", 'day' => $d === $today ? 'आज' : dmy($d), 'next' => 'आगे के', 'all' => 'सभी'] as $k => $name) $h .= '<a href="./?p=appts&amp;v=' . $k . ($k === 'day' ? '&amp;d=' . $d : '') . '"' . ($k === $v && $s === '' ? ' aria-current="page"' : '') . '>' . $name . '</a>';
+    foreach (['new' => (auto_ok() ? 'पक्का करना बाकी' : 'नए') . " ($n)", 'last' => 'हाल में आए', 'day' => $d === $today ? 'आज' : dmy($d), 'next' => 'आगे के', 'all' => 'सभी'] as $k => $name) $h .= '<a href="./?p=appts&amp;v=' . $k . ($k === 'day' ? '&amp;d=' . $d : '') . '"' . ($k === $v && $s === '' ? ' aria-current="page"' : '') . '>' . $name . '</a>';
     $h .= '<a class="btn main sm" href="./?p=new">' . ic('plus') . 'फ़ोन वाला अपॉइंटमेंट जोड़ें</a></div>';
     if (!booking_on() && $owner) $h .= '<p class="note em"><span>वेबसाइट से बुकिंग अभी बंद है, मरीज़ का फ़ॉर्म WhatsApp पर जाता है। <a href="./?p=settings">अस्पताल की जानकारी</a> में जाकर चालू करें।</span></p>';
     // The week ahead, with the number of patients on each day
@@ -491,7 +493,7 @@ if ($p === 'bot') {
 if ($p === 'settings') {
     $f = fn($k, $label, $hint = '', $type = 'text', $attr = '') => field($k, $label, setting($k), $hint, $type, $attr);
     $on = explode(',', setting('schemes'));
-    $h = '<form method="post" class="box wide">' . act('settings') . '<fieldset><legend>वेबसाइट से बुकिंग</legend><label class="chk"><input type="checkbox" name="booking" value="1"' . (booking_on() ? ' checked' : '') . '> चालू रखें। बुकिंग सीधे इस पैनल में आएगी।</label><p><small>तभी चालू करें जब कोई रोज़ यह पैनल देखे। बंद रहने पर फ़ॉर्म WhatsApp पर जाता है।</small></p><label class="chk"><input type="checkbox" name="video" value="1"' . (setting('video') === '1' ? ' checked' : '') . '> मरीज़ वीडियो परामर्श माँग सके। वीडियो का लिंक आप WhatsApp पर भेजेंगे।</label>' . field('notify_email', 'नई बुकिंग की सूचना इस ईमेल पर', setting('notify_email', HOSPITAL_EMAIL), '', 'email') . '</fieldset><fieldset id="schemes"><legend>अभी मान्य योजनाएँ</legend>';
+    $h = '<form method="post" class="box wide">' . act('settings') . '<fieldset><legend>वेबसाइट से बुकिंग</legend><label class="chk"><input type="checkbox" name="booking" value="1"' . (booking_on() ? ' checked' : '') . '> चालू रखें। बुकिंग सीधे इस पैनल में आएगी।</label><p><small>तभी चालू करें जब कोई रोज़ यह पैनल देखे। बंद रहने पर फ़ॉर्म WhatsApp पर जाता है।</small></p><label class="chk"><input type="checkbox" name="auto_ok" value="1"' . (auto_ok() ? ' checked' : '') . '> बुकिंग अपने आप पक्की हो जाए।</label><p><small>जिसमें डॉक्टर और तारीख़ चुनी हो, वही अपने आप पक्की होती है। डॉक्टर या तारीख़ न चुनी हो या वीडियो परामर्श माँगा हो, तो पहले की तरह आप पक्का करेंगे।</small></p><label class="chk"><input type="checkbox" name="video" value="1"' . (setting('video') === '1' ? ' checked' : '') . '> मरीज़ वीडियो परामर्श माँग सके। वीडियो का लिंक आप WhatsApp पर भेजेंगे।</label>' . field('notify_email', 'नई बुकिंग की सूचना इस ईमेल पर', setting('notify_email', HOSPITAL_EMAIL), '', 'email') . '</fieldset><fieldset id="schemes"><legend>अभी मान्य योजनाएँ</legend>';
     foreach (content()['schemes'] as $s) $h .= '<label class="chk"><input type="checkbox" name="schemes[]" value="' . e($s['slug']) . '"' . (in_array($s['slug'], $on, true) ? ' checked' : '') . '> ' . e($s['name'][0]) . '</label>';
     $h .= '</fieldset><fieldset><legend>जानकारी</legend><p><small>सिर्फ़ सही आँकड़े भरें। ख़ाली छोड़ी हुई चीज़ वेबसाइट पर नहीं दिखती।</small></p>' . $f('opd_hi', 'OPD का समय (हिंदी)', 'जैसे सोमवार से शनिवार, सुबह 9 से शाम 6') . $f('opd_en', 'OPD का समय (English)', 'जैसे Mon to Sat, 9 am to 6 pm') . $f('established', 'स्थापना वर्ष') . $f('beds', 'बेड') . $f('surgeries', 'अब तक की सर्जरी') . $f('rating', 'Google रेटिंग', 'जैसे 4.6') . $f('rating_count', 'Google रिव्यू की संख्या') . $f('review_url', 'Google रिव्यू का लिंक', 'Google Business Profile में "Ask for reviews" से मिलता है। QR पोस्टर भी इसी पर ले जाता है।', 'url') . $f('pay_url', 'ऑनलाइन भुगतान का लिंक', 'जैसे Razorpay Payment Page। पक्के अपॉइंटमेंट वाले मरीज़ को दिखता है।', 'url') . '</fieldset><fieldset><legend>निदेशक का संदेश</legend>' . area('message_hi', 'संदेश (हिंदी)', setting('message_hi')) . area('message_en', 'संदेश (English)', setting('message_en')) . $f('message_by_hi', 'नाम और पद (हिंदी)') . $f('message_by_en', 'नाम और पद (English)') . '</fieldset><button class="btn main">सेव करें</button></form>';
     page('अस्पताल की जानकारी', $h, 'settings');

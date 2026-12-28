@@ -294,6 +294,7 @@
         if (r.error) { out.replaceChildren(h('p', { class: 'err' }, tell(r.error))); return; }
         var info = [r.doctor && r.doctor[L], r.dept && r.dept[L], r.date && dmy(r.date), r.slot && clock(r.slot)].filter(Boolean).join(', ');
         out.replaceChildren(h('p', { class: 'price' }, STATE[r.status][L]), h('p', {}, info), h('p', {}, r.ref));
+        if (r.status === 'confirmed' && !r.slot) out.append(h('p', {}, T('डॉक्टर के बैठने का समय आने से पहले ' + CALL + ' पर पूछ लें।', 'Please call ' + CALL + ' before you come to ask the doctor\'s hours.')));
         if (r.status === 'confirmed' && live && live.payUrl) out.append(h('a', { class: 'btn main', href: live.payUrl, target: '_blank', rel: 'noopener' }, T('ऑनलाइन भुगतान करें', 'Pay online')));
       }).catch(function () { out.replaceChildren(h('p', { class: 'err' }, tell('fail'))); });
     });
@@ -364,7 +365,7 @@
     $('.vid', form).hidden = !live.video;
     $('button span', form).textContent = T('अपॉइंटमेंट भेजें', 'Send request');
     $('button .i', form).remove();
-    $('.how', form).textContent = T('जानकारी सीधे अस्पताल पहुँचेगी। अस्पताल से पुष्टि आने पर ही अपॉइंटमेंट पक्का मानें।', 'Your details go straight to the hospital. The appointment is confirmed only when the hospital replies.');
+    $('.how', form).textContent = live.autoOk ? T('डॉक्टर और तारीख़ चुनकर भेजने पर अपॉइंटमेंट तुरंत पक्का हो जाता है।', 'Choose a doctor and a date, and your appointment is confirmed at once.') : T('जानकारी सीधे अस्पताल पहुँचेगी। अस्पताल से पुष्टि आने पर ही अपॉइंटमेंट पक्का मानें।', 'Your details go straight to the hospital. The appointment is confirmed only when the hospital replies.');
     times();
   };
 
@@ -399,8 +400,11 @@
     post('book.php', { name: f.name.value.trim(), phone: digits(f.phone.value), dept: f.dept.value, doctor: f.doctor.value, date: f.date.value, slot: f.slot.value, mode: f.mode.value, note: f.note.value.trim(), consent: '1', website: f.website.value, lang: en ? 'en' : 'hi' }).then(function (r) {
       b.disabled = false;
       if (r.ref) {
-        var done = h('div', { class: 'form done', tabindex: '-1' }, [h('h3', {}, T('अनुरोध अस्पताल पहुँच गया', 'Your request has reached the hospital')), h('p', {}, T('आपका बुकिंग नंबर:', 'Your booking number:')), h('p', { class: 'price' }, r.ref),
-          h('p', {}, T('इसे लिख लें या स्क्रीनशॉट ले लें। अस्पताल फ़ोन या WhatsApp पर पुष्टि करेगा, तभी अपॉइंटमेंट पक्का मानें।', 'Write it down or take a screenshot. The hospital will confirm by phone or WhatsApp. Treat it as confirmed only then.')),
+        var ok = r.status === 'confirmed';
+        var done = h('div', { class: 'form done', tabindex: '-1' }, [h('h3', {}, ok ? T('आपका अपॉइंटमेंट पक्का हो गया', 'Your appointment is confirmed') : T('अनुरोध अस्पताल पहुँच गया', 'Your request has reached the hospital')), h('p', {}, T('आपका बुकिंग नंबर:', 'Your booking number:')), h('p', { class: 'price' }, r.ref),
+          ok ? h('p', {}, [f.doctor.selectedOptions[0].textContent, dmy(f.date.value), r.slot && clock(r.slot)].filter(Boolean).join(', ')) : '',
+          ok && !r.slot ? h('p', {}, T('डॉक्टर के बैठने का समय आने से पहले ' + CALL + ' पर पूछ लें।', 'Please call ' + CALL + ' before you come to ask the doctor\'s hours.')) : '',
+          h('p', {}, ok ? T('इसे लिख लें या स्क्रीनशॉट ले लें। न आ सकें तो ' + CALL + ' पर बता दें।', 'Write it down or take a screenshot. If you cannot come, tell us on ' + CALL + '.') : T('इसे लिख लें या स्क्रीनशॉट ले लें। अस्पताल फ़ोन या WhatsApp पर पुष्टि करेगा, तभी अपॉइंटमेंट पक्का मानें।', 'Write it down or take a screenshot. The hospital will confirm by phone or WhatsApp. Treat it as confirmed only then.')),
           h('p', {}, T('अस्पताल के WhatsApp पर भी बता दें: नीचे का बटन दबाएँ, फिर WhatsApp में "भेजें" दबाएँ।', 'Please also tell the hospital on WhatsApp: tap the button below, then press Send in WhatsApp.')),
           h('a', { class: 'btn main', href: viaWhatsApp(r), target: '_blank', rel: 'noopener' }, T('अस्पताल को WhatsApp करें', 'WhatsApp the hospital')),
           h('a', { class: 'btn line', href: new URL((en ? 'en/' : '') + 'my-appointment.html#' + r.ref, site).href }, T('स्थिति देखें', 'Check status'))]);

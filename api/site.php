@@ -29,7 +29,7 @@ foreach (q('SELECT * FROM photos ORDER BY id') as $p) {
     else $photos['gallery'][] = ['file' => $p['file'], 'cap' => [$p['cap_hi'], $p['cap_en'] ?: $p['cap_hi']]];
 }
 $pair = fn(string $k) => [setting($k . '_hi'), setting($k . '_en') ?: setting($k . '_hi')];
-json_out(['live' => true, 'today' => $today, 'booking' => booking_on(), 'opd' => $pair('opd'), 'message' => $pair('message'), 'messageBy' => $pair('message_by'),
+json_out(['live' => true, 'today' => $today, 'booking' => booking_on(), 'autoOk' => auto_ok(), 'opd' => $pair('opd'), 'message' => $pair('message'), 'messageBy' => $pair('message_by'),
     'established' => setting('established'), 'beds' => setting('beds'), 'surgeries' => setting('surgeries'), 'rating' => setting('rating'), 'ratingCount' => setting('rating_count'), 'reviewUrl' => setting('review_url'),
     'payUrl' => setting('pay_url'), 'video' => setting('video') === '1',
     'schemes' => array_map(fn($s) => ['slug' => $s['slug'], 'name' => $s['name'], 'full' => $s['full'], 'who' => $s['who'], 'docs' => $s['docs']], active_schemes($now)),
