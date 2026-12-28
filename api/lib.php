@@ -166,6 +166,20 @@ function previewing(): bool {
     [$hash, $end] = explode('|', setting('site_view', '|0'));
     return $on = $hash !== '' && time() < (int)$end && hash_equals($hash, hash('sha256', $k));
 }
+/**
+ * Health tools on the website. Those marked doc give health advice and stay off until the owner, after a doctor
+ * has looked at them, switches them on in the panel. The setting holds only what the owner chose: {slug: true|false}.
+ */
+function tools_on(): array {
+    $set = db() ? (json_decode(setting('tools'), true) ?: []) : []; $o = [];
+    foreach (base_content()['tools'] as $t) if ($set[$t['slug']] ?? !$t['doc']) $o[] = $t['slug'];
+    return $o;
+}
+/** True for somebody who opened the link for checking the tools, usually a doctor. Sees all of them, also those that are off. */
+function checking(): bool {
+    $k = $_COOKIE['nch_check'] ?? '';
+    return is_string($k) && strlen($k) === 32 && db() && hash_equals(setting('tools_key'), $k);
+}
 /** What everybody sees now. */
 function content(): array { static $c = null; return $c ??= merge_content(base_content(), site_changes('live')); }
 /** Schemes ticked in the panel. One that is not on the website yet counts as ticked, so its preview is complete. */

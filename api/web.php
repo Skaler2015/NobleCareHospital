@@ -21,6 +21,12 @@ function web_vars(array $c): array {
     }
     $v = ['h' => $c['hospital'], 'dept' => $by, 'docs' => $docs, 'names' => $names, 'icons' => $c['icons'], 'schemes' => $c['schemes'], 'posts' => [], 'faqs' => [], 'qa' => []];
     foreach (array_merge(...array_values(SITE_PARTS_KEYS)) as $k) $v['show'][$k] = !in_array($k, $c['hide'], true);
+    $on = tools_on(); $all = !empty($c['check']);
+    foreach ($c['tools'] as $t) {
+        $is = in_array($t['slug'], $on, true);
+        $v['tool'][$t['slug']] = $is || $all; $v['wait'][$t['slug']] = !$is && $all;
+        $v['toolset'][$t['group']] = ($v['toolset'][$t['group']] ?? false) || $is || $all;
+    }
     $v['show']['pictures'] = $v['show']['gallery'] || $v['show']['reviews'];
     foreach ([0, 1] as $l) { // an article or a question written only in Hindi is left out of the English pages
         $v['posts'][$l] = array_values(array_filter($c['posts'], fn($b) => $b['title'][$l] !== ''));
@@ -120,10 +126,10 @@ function web_fill(string $tpl, array $v): string {
 }
 
 /** The part of the website a page belongs to, when the owner can hide that part. */
-function web_part(string $file): string { return ['health-packages.html' => 'packages', 'blog.html' => 'blog', 'tools.html' => 'tools', 'notices.html' => 'notices', 'careers.html' => 'jobs', 'job-apply.html' => 'jobs', 'admission.html' => 'admission', 'feedback.html' => 'feedback', 'schemes.html' => 'schemes', 'faq.html' => 'faq', 'about.html' => 'about'][preg_replace(['#^en/#', '#^(blog|schemes)/.*#'], ['', '$1.html'], $file)] ?? ''; }
+function web_part(string $file): string { return ['health-packages.html' => 'packages', 'blog.html' => 'blog', 'tools.html' => 'tools', 'notices.html' => 'notices', 'careers.html' => 'jobs', 'job-apply.html' => 'jobs', 'admission.html' => 'admission', 'feedback.html' => 'feedback', 'schemes.html' => 'schemes', 'faq.html' => 'faq', 'about.html' => 'about'][preg_replace(['#^en/#', '#^(blog|schemes|tools)/.*#'], ['', '$1.html'], $file)] ?? ''; }
 /** Where an address leads that has no page any more: the list it was in, or the home page. */
 function web_moved(string $file, array $c): string {
-    if (!preg_match('#^((?:en/)?)(?:(doctors|departments|blog|schemes)/)?[a-z0-9-]+\.html$#', $file, $m)) return '';
+    if (!preg_match('#^((?:en/)?)(?:(doctors|departments|blog|schemes|tools)/)?[a-z0-9-]+\.html$#', $file, $m)) return '';
     $up = isset($m[2]) ? "$m[1]$m[2].html" : $file; $part = web_part($up);
     if ($part !== '' && in_array($part, $c['hide'], true)) return "/$m[1]";
     return isset($m[2]) ? "/$up" : '';
@@ -139,6 +145,7 @@ function web_page(string $file, array $c): ?string {
         $v[$name] = $one;
         if (!is_file($dir . $t)) $t = "$m[1]$m[2]/_.html";
     }
+    if (preg_match('#^(?:en/)?tools/([a-z0-9-]+)\.html$#', $file, $m) && empty($v['tool'][$m[1]])) return null;
     if (str_contains($t, '..') || !is_file($dir . $t)) return null;
     return web_fill((string)file_get_contents($dir . $t), $v);
 }
@@ -153,6 +160,11 @@ function web_sitemap(string $xml, array $c): string {
             foreach (array_diff($was, $now) as $s) $xml = str_replace("  <url><loc>$site$l$dir/$s.html</loc></url>\n", '', $xml);
             foreach (array_diff($now, $was) as $s) $xml = str_replace('</urlset>', "  <url><loc>$site$l$dir/$s.html</loc></url>\n</urlset>", $xml);
         }
+    }
+    $on = tools_on();
+    foreach ($c['tools'] as $t) foreach (['', 'en/'] as $l) { // built with the ones that need no doctor
+        $row = "  <url><loc>$site{$l}tools/$t[slug].html</loc></url>\n"; $is = in_array($t['slug'], $on, true);
+        if ($is && !str_contains($xml, $row)) $xml = str_replace('</urlset>', $row . '</urlset>', $xml); elseif (!$is) $xml = str_replace($row, '', $xml);
     }
     foreach (preg_match_all('#  <url><loc>' . $site . '([^<]+)</loc></url>\n#', $xml, $m, PREG_SET_ORDER) ? $m : [] as [$row, $file]) if (in_array(web_part($file), $c['hide'], true)) $xml = str_replace($row, '', $xml);
     return $xml;

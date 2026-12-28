@@ -188,6 +188,7 @@ if ($do !== '') {
     if (str_starts_with($do, 'site') || $do === 'backup') { require __DIR__ . '/site.php'; site_action($do, $slug); go('p=site'); }
     if (in_array($do, ['job', 'jobdel', 'appl', 'appldel'], true)) { require __DIR__ . '/jobs.php'; job_action($do, $id); }
     if (in_array($do, ['voice', 'voicedel'], true)) { require __DIR__ . '/feedback.php'; voice_action($do, $id); }
+    if (in_array($do, ['tools', 'toolskey'], true)) { require __DIR__ . '/tools.php'; tool_action($do); }
     if ($do === 'delappt') { $r = q('SELECT ref FROM appts WHERE id=?', [$id])->fetchColumn(); q('DELETE FROM appts WHERE id=?', [$id]); audit("$r हमेशा के लिए हटाया"); go('p=appts', 'हटा दिया गया।'); }
     if ($do === 'doctor') {
         if (!panel_doctor($slug)) go('p=doctors');
@@ -383,6 +384,7 @@ if (in_array($p, ['home', 'ping', 'slots', 'print', 'patient', 'stats'], true)) 
 if ($p === 'appts' || $p === 'csv') require __DIR__ . '/appts.php';
 if (in_array($p, ['site', 'sitecontact', 'sitedoc', 'sitedept', 'sitefaqs', 'sitefaq', 'siteschemes', 'sitescheme', 'siteposts', 'sitepost', 'sitehide'], true)) { require __DIR__ . '/site.php'; text_page($p, $slug); site_page($p, $slug); }
 if (in_array($p, ['jobs', 'job', 'cv'], true)) { require __DIR__ . '/jobs.php'; job_page($p); }
+if ($p === 'tools') { require __DIR__ . '/tools.php'; tool_page(); }
 if ($p === 'feedback') { require __DIR__ . '/feedback.php'; voice_page(); }
 require __DIR__ . '/pages.php';
 go('p=home');

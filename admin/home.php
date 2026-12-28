@@ -43,6 +43,7 @@ function to_do(): array {
     elseif (setting('wa_self_err') !== '') $o[] = ['wa', 'अस्पताल के नंबर पर पिछली सूचना नहीं गई।', 'wa', 'देखें'];
     if (bot_ready() && setting('bot_mode') !== '' && setting('bot_err') !== '') $o[] = ['bot', 'WhatsApp बॉट का पिछला जवाब नहीं गया।', 'bot', 'देखें'];
     elseif (bot_ready() && setting('bot_mode') === 'test') $o[] = ['bot', 'WhatsApp बॉट अभी जाँच में है, बाकी मरीज़ों को जवाब नहीं देता।', 'bot', 'चालू करें'];
+    if (setting('tools') === '') $o[] = ['tools', count(array_filter(base_content()['tools'], fn($t) => $t['doc'])) . ' सेहत के टूल डॉक्टर के देखने का इंतज़ार कर रहे हैं।', 'tools', 'देखें'];
     $b = setting('backup_at');
     if ($b === '') $o[] = ['download', 'अभी तक कोई बैकअप नहीं लिया है।', 'site#backup', 'बैकअप लें'];
     elseif (strtotime($b) < strtotime('-30 days')) $o[] = ['download', 'पिछला बैकअप ' . dmy(substr($b, 0, 10)) . ' का है।', 'site#backup', 'बैकअप लें'];
@@ -53,6 +54,7 @@ function to_do(): array {
 function page_label(string $f): string {
     $en = str_starts_with($f, 'en/') ? ' (English)' : '';
     if (in_array($f, ['index.html', 'en/index.html'], true)) return 'होम पेज' . $en;
+    if (preg_match('#tools/([a-z0-9-]+)\.html$#', $f, $m) && ($t = array_column(base_content()['tools'], 'name', 'slug')[$m[1]] ?? null)) return $t[0] . $en;
     $x = preg_match('#^[a-z0-9/-]+\.html$#', $f) && is_file(__DIR__ . '/../' . $f) ? (string)file_get_contents(__DIR__ . '/../' . $f, false, null, 0, 2000) : '';
     return preg_match('#<title>([^|<]+)#', $x, $m) ? trim(html_entity_decode($m[1])) . $en : $f;
 }

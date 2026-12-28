@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as C from './content.mjs';
 import * as M from './health.mjs';
+import { toolGroups, tools, toolBody } from './tools.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
@@ -15,7 +16,7 @@ const H = D.hospital;
 const icons = JSON.parse(fs.readFileSync(path.join(here, 'icons.json'), 'utf8'));
 const voiceWords = JSON.parse(fs.readFileSync(path.join(here, 'voice.json'), 'utf8')); // choices in the complaint form and in the panel
 // Statcounter, the visitor counter of the hospital's own account. Its cookie is switched off, as the privacy page says.
-// Not on pages where people look up a booking, search an illness, or send an application or a complaint.
+// Not on pages where people look up a booking, search an illness, use a health tool, or send an application or a complaint.
 const counter = `<!-- Statcounter -->
 <script>var sc_project=13384102,sc_invisible=1,sc_security="a6ce9ae1",sc_client_storage="disabled";</script>
 <script src="https://www.statcounter.com/counter/counter.js" async></script>
@@ -29,7 +30,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icons[n] || n}</svg>`;
 const has = (f) => fs.existsSync(path.join(out, f));
 const ver = (f) => crypto.createHash('md5').update(fs.readFileSync(path.join(root, f))).digest('hex').slice(0, 8);
-const assetVer = { css: ver('css/style.css'), js: ver('js/main.js') };
+const assetVer = { css: ver('css/style.css'), js: ver('js/main.js'), toolCss: ver('css/tools.css'), toolJs: ver('js/tools.js') };
 const schemes = C.schemes.filter((s) => D.activeSchemes.includes(s.slug));
 const posts = [...C.posts, ...M.morePosts];
 // रोमन हिंदी में खोजने वालों के लिए
@@ -76,7 +77,7 @@ const U = {
   pack: ['हेल्थ पैकेज', 'Health packages'], blog: ['ब्लॉग', 'Blog'], faq: ['सवाल-जवाब', 'FAQ'], contact: ['संपर्क', 'Contact'], privacy: ['प्राइवेसी पॉलिसी', 'Privacy policy'],
   book: ['अपॉइंटमेंट लें', 'Book appointment'], bookShort: ['अपॉइंटमेंट', 'Appointment'], call: ['कॉल करें', 'Call'], wa: ['WhatsApp', 'WhatsApp'], home: ['होम', 'Home'],
   emergency: ['इमरजेंसी 24×7', 'Emergency 24×7'], skip: ['सीधे मुख्य जानकारी पर जाएँ', 'Skip to main content'], menu: ['मेन्यू', 'Menu'], theme: ['हल्का या गहरा रंग बदलें', 'Switch light or dark colours'],
-  health: ['सेहत की जानकारी', 'Health advice'], admit: ['भर्ती की जानकारी', 'Admission'], voice: ['शिकायत और सुझाव', 'Complaints and feedback'], cond: ['बीमारियाँ', 'Conditions'], guide: ['इमरजेंसी में पहले क्या करें', 'First aid in an emergency'], tools: ['सेहत के कैलकुलेटर', 'Health calculators'], search: ['खोजें', 'Search'], notices: ['सूचना और हेल्थ कैंप', 'Notices and health camps'], jobs: ['नौकरी', 'Careers'], apply: ['नौकरी के लिए आवेदन', 'Job application'], about: ['अस्पताल का परिचय', 'About the hospital'], mine: ['मेरा अपॉइंटमेंट', 'My appointment'], big: ['बड़े अक्षर', 'Larger text'],
+  health: ['सेहत की जानकारी', 'Health advice'], admit: ['भर्ती की जानकारी', 'Admission'], voice: ['शिकायत और सुझाव', 'Complaints and feedback'], cond: ['बीमारियाँ', 'Conditions'], guide: ['इमरजेंसी में पहले क्या करें', 'First aid in an emergency'], tools: ['सेहत के टूल', 'Health tools'], search: ['खोजें', 'Search'], notices: ['सूचना और हेल्थ कैंप', 'Notices and health camps'], jobs: ['नौकरी', 'Careers'], apply: ['नौकरी के लिए आवेदन', 'Job application'], about: ['अस्पताल का परिचय', 'About the hospital'], mine: ['मेरा अपॉइंटमेंट', 'My appointment'], big: ['बड़े अक्षर', 'Larger text'],
   askOpd: ['OPD का समय फ़ोन पर पूछें', 'Call for OPD hours'],
 };
 
@@ -142,6 +143,7 @@ function site(l, tpl = false) {
   const eachScheme = (fn) => (tpl ? tk('each z schemes') + fn(markScheme('z')) + tk('end') : C.schemes.map(fn).join(''));
   const eachFaq = (head, fn) => (tpl ? tk('each g faqs:' + l) + head(pair('g.title')) + tk('each i g.items') + fn(pair('i.q'), pair('i.a')) + tk('end') + tk('end') : faqs.map((g) => head(g.title) + g.items.map(([q, a]) => fn(q, a)).join('')).join(''));
   const ifShow = (part, html) => (tpl ? wrap('show.' + part, html) : html); // parts the owner can hide
+  const ifTool = (x, html) => (tpl ? wrap('tool.' + x.slug, html) : x.doc ? '' : html); // health tools are switched on one by one
   const ifSet = (v, html) => (v && v.each ? wrap(v.each, html) : isTk(v) ? wrap(bare(v), html) : v && v.length !== 0 ? html : '');
   const same = (a, b, html) => (isTk(a) ? wrap(bare(a) + '=' + (isTk(b) ? '@' + bare(b) : b), html) : a === b ? html : '');
   const n = (p) => esc(t(p));
@@ -228,7 +230,7 @@ ${o.onlyIf ? wrap(o.onlyIf, inEn) : inEn}<link rel="alternate" hreflang="x-defau
 <link rel="icon" href="${rel(p, 'images/favicon.svg')}" type="image/svg+xml"><link rel="apple-touch-icon" href="${rel(p, 'images/apple-touch-icon.png')}"><link rel="manifest" href="${rel(p, 'manifest.webmanifest')}">
 <link rel="preload" href="${rel(p, T('fonts/mukta-devanagari-700-normal.woff2', 'fonts/mukta-latin-700-normal.woff2'))}" as="font" type="font/woff2" crossorigin>
 <script>try{if(localStorage.getItem('nch-theme')==='dark')document.documentElement.dataset.theme='dark';if(localStorage.getItem('nch-big'))document.documentElement.dataset.big='1'}catch(e){}</script>
-<link rel="stylesheet" href="${rel(p, 'css/style.css')}?v=${assetVer.css}">
+<link rel="stylesheet" href="${rel(p, 'css/style.css')}?v=${assetVer.css}">${o.tool ? `\n<link rel="stylesheet" href="${rel(p, 'css/tools.css')}?v=${assetVer.toolCss}">` : ''}
 ${ld}
 </head>
 <body>
@@ -248,8 +250,8 @@ ${o.body}
 <div class="wrap legal"><p>© ${new Date().getFullYear()} ${H.name}, ${T('सीकर', 'Sikar')}</p><p>${T('यह जानकारी सामान्य समझ के लिए है, डॉक्टर की सलाह की जगह नहीं।', "Information here is general and does not replace a doctor's advice.")}</p></div></footer>
 <nav class="dock" aria-label="${T('तुरंत संपर्क', 'Quick contact')}"><a href="${H.phoneLink}">${icon('phone')}${T('कॉल', 'Call')}</a><a href="${WA}">${icon('whatsapp')}WhatsApp</a><a class="on" href="${bookHref}">${icon('calendar')}${t(U.bookShort)}</a></nav>
 <nav class="fabs" aria-label="${T('WhatsApp और ऊपर जाएँ', 'WhatsApp and back to top')}"><a href="${WA}" aria-label="${T('WhatsApp पर लिखें', 'Message on WhatsApp')}">${icon('whatsapp')}</a><button type="button" class="totop" aria-label="${T('ऊपर जाएँ', 'Back to top')}" hidden>${icon('up')}</button></nav>
-<script src="${rel(p, 'js/main.js')}?v=${assetVer.js}" defer></script>
-${uncounted.includes(file) ? '' : counter}</body>
+<script src="${rel(p, 'js/main.js')}?v=${assetVer.js}" defer></script>${o.tool ? `\n<script src="${rel(p, 'js/tools.js')}?v=${assetVer.toolJs}" defer></script>` : ''}
+${o.tool || uncounted.includes(file) ? '' : counter}</body>
 </html>
 `;
     const f = tpl ? path.join(out, 'api/tpl', p.replace(/\uE000[^\uE001]*\uE001/g, '_')) : path.join(out, p);
@@ -284,7 +286,7 @@ ${uncounted.includes(file) ? '' : counter}</body>
 ${ifShow('notices', `<a class="news" data-live="news" href="notices.html" hidden>${icon('bell')}<span></span>${icon('arrow')}</a>`)}</div>
 ${ifShow('today', `<section class="wrap sec" id="today" data-live="today" hidden><div class="head"><h2>${T('आज के OPD डॉक्टर', 'Doctors in OPD today')}</h2><p data-day></p></div><ul class="onduty">${eachDoc((d) => `<li data-now="${d.slug}" hidden><span><b><a href="doctors/${d.slug}.html">${n(d.name)}</a></b><small>${n(d.speciality)}</small></span><span class="st"></span><a class="btn line sm" href="doctors/${d.slug}.html#appointment" aria-label="${n(d.name)}: ${t(U.book)}">${t(U.book)}</a></li>`)}</ul><p class="lead" data-none hidden>${T('आज किसी डॉक्टर की OPD नहीं है। इमरजेंसी 24×7 चालू है।', 'No doctor has OPD today. The emergency department is open 24×7.')}</p><p class="hint"><span data-rest hidden>${T('बाकी डॉक्टरों का समय फ़ोन पर पूछें।', 'Please call for the hours of the other doctors.')} </span>${T(`यह डॉक्टरों के तय समय से दिखता है। आने से पहले ${tel} पर पूछ लें।`, `This follows the doctors' usual hours. Please call ${tel} before you come.`)}</p></section>
 `)}<section class="wrap sec" id="departments">${head(T('आपको किस तकलीफ़ के लिए दिखाना है?', 'What do you need help with?'), T('विभाग चुनें और जानें कि कब दिखाना चाहिए और साथ क्या लाना है।', 'Choose a department to see when to visit and what to bring.'))}${searchBox(p)}<ul class="depts">${eachDept('all', (d) => deptRow(p, d))}</ul>
-<p class="more"><a href="emergency-guide.html">${icon('alert')}${t(U.guide)}</a><a href="health.html#conditions">${icon('steth')}${T('बीमारियों की जानकारी', 'About common conditions')}</a>${ifShow('tools', `<a href="tools.html">${icon('calc')}${T('प्रसव की तारीख़ और BMI', 'Due date and BMI')}</a>`)}</p></section>
+<p class="more"><a href="emergency-guide.html">${icon('alert')}${t(U.guide)}</a><a href="health.html#conditions">${icon('steth')}${T('बीमारियों की जानकारी', 'About common conditions')}</a>${ifShow('tools', `<a href="tools.html">${icon('calc')}${T('सेहत के टूल', 'Health tools')}</a>`)}</p></section>
 <section class="band" id="doctors"><div class="wrap">${head(T('हमारे डॉक्टर', 'Our doctors'))}<div class="docs">${eachDoc((d) => doctorCard(p, d))}</div></div></section>
 ${ifShow('schemes', `<section class="wrap sec" id="schemes">${head(T('सरकारी योजनाएँ और बीमा', 'Government schemes and insurance'), schemes.length ? T('अपनी योजना चुनें और ज़रूरी दस्तावेज़ देखें।', 'Choose your scheme to see the documents you need.') : '')}<div data-live="schemes">${schemeSection}</div></section>
 `)}${ifShow('pictures', `<section class="band" id="gallery"><div class="wrap">${ifShow('gallery', `<div data-live="gallery"${pics.length ? '' : ' hidden'}>${head(T('अस्पताल की तस्वीरें', 'Inside the hospital'))}<div class="pics">${pics.map((g) => `<a href="${rel(p, 'images/gallery/' + g.file)}"><img src="${rel(p, 'images/gallery/' + g.file)}" alt="" width="800" height="600" loading="lazy"><span>${t(g.caption)}</span></a>`).join('')}</div></div>
@@ -372,7 +374,7 @@ ${booking(p, { dep: d.dept, doc: d.slug, title: T(`${n(d.name)} से मिल
     const p = base + 'health.html', trail = [[t(U.health)]];
     add('health.html', { title: T('सेहत की जानकारी: बीमारियाँ, इमरजेंसी और कैलकुलेटर | Noble Care Hospital, सीकर', 'Health Advice: Conditions, First Aid and Calculators | Noble Care Hospital, Sikar'), desc: T('घुटने का दर्द, कमर दर्द, पथरी, बवासीर, BP और लकवे की आसान जानकारी, इमरजेंसी गाइड, प्रसव की तारीख़ और BMI।', 'Simple advice on knee pain, back pain, gallstones, piles, blood pressure and stroke, plus first aid, due date and BMI.'),
       ld: [crumbLd([[t(U.health), 'health.html']])],
-      body: `${pageTop(p, trail, t(U.health), T('तकलीफ़ समझें, सही समय पर दिखाएँ।', 'Understand the problem and see a doctor in time.'))}<section class="wrap sec" id="conditions">${searchBox(p)}<ul class="depts">${linkRow(p, 'emergency-guide.html', 'alert', U.guide, ['हार्ट अटैक, लकवा, साँप काटना और दुर्घटना', 'Heart attack, stroke, snake bite and accidents']).replace('class="dept"', 'class="dept em"')}${ifShow('tools', linkRow(p, 'tools.html', 'calc', U.tools, ['प्रसव की तारीख़, जाँच का कैलेंडर और BMI', 'Due date, check-up calendar and BMI']))}${M.conditions.map((c) => linkRow(p, `conditions/${c.slug}.html`, dept(c.dept).icon, c.name, c.line)).join('')}</ul></section>
+      body: `${pageTop(p, trail, t(U.health), T('तकलीफ़ समझें, सही समय पर दिखाएँ।', 'Understand the problem and see a doctor in time.'))}<section class="wrap sec" id="conditions">${searchBox(p)}<ul class="depts">${linkRow(p, 'emergency-guide.html', 'alert', U.guide, ['हार्ट अटैक, लकवा, साँप काटना और दुर्घटना', 'Heart attack, stroke, snake bite and accidents']).replace('class="dept"', 'class="dept em"')}${ifShow('tools', linkRow(p, 'tools.html', 'calc', U.tools, ['प्रसव की तारीख़, BMI, दवा का चार्ट, इमरजेंसी कार्ड और बहुत कुछ', 'Due date, BMI, medicine chart, emergency card and more']))}${M.conditions.map((c) => linkRow(p, `conditions/${c.slug}.html`, dept(c.dept).icon, c.name, c.line)).join('')}</ul></section>
 ${ifShow('blog', `<section class="band"><div class="wrap">${head(T('सेहत के लेख', 'Health articles'))}<div class="cards">${eachPost((b) => postCard(p, b).replace(/h2>/g, 'h3>').replace('<h2', '<h3'))}</div></div></section>`)}` });
   }
   for (const c of M.conditions) {
@@ -390,12 +392,21 @@ ${ifDocs(c.dept, `<section class="wrap sec tight">${head(T('किन्हे�
       body: `${pageTop(p, trail, t(U.guide), T('पहले मदद बुलाएँ, फिर ये क़दम करें।', 'Call for help first, then follow these steps.'), `<div class="cta"><a class="btn red" href="${H.phoneLink}">${icon('phone')}${T('अभी कॉल करें', 'Call now')}: ${H.phone}</a><button type="button" class="btn line" data-print>${icon('print')}${T('प्रिंट करें', 'Print')}</button></div><p class="hint">${T('सरकारी एम्बुलेंस: <a href="tel:108">108</a>। हर तरह की इमरजेंसी: <a href="tel:112">112</a>।', 'Government ambulance: <a href="tel:108">108</a>. Any emergency: <a href="tel:112">112</a>.')}</p>`)}
 <section class="wrap sec"><div class="cards first-aid">${M.emergencies.map((x) => `<article class="card" id="${x.id}"><h2>${t(x.name)}</h2><p class="see">${t(x.see)}</p><ol class="steps">${x.steps.map((y) => `<li>${t(y)}</li>`).join('')}</ol></article>`).join('')}</div><p class="note">${icon('alert')}<span>${T('आने से पहले कॉल करके मरीज़ की हालत बता दें। अस्पताल बताएगा कि यहाँ लाएँ या सीधे किसी बड़े केंद्र ले जाएँ।', 'Call and describe the condition before you set out. The hospital will tell you whether to come here or go straight to a larger centre.')}</span></p></section>` });
   }
+  // ---- health tools: a list, and one page for each tool ----
   {
     const p = base + 'tools.html', trail = [[t(U.health), 'health.html'], [t(U.tools)]];
-    add('tools.html', { title: T('प्रसव की तारीख़, गर्भावस्था कैलेंडर और BMI कैलकुलेटर | Noble Care Hospital, सीकर', 'Due Date, Pregnancy Calendar and BMI Calculator | Noble Care Hospital, Sikar'), desc: T('आख़िरी माहवारी से प्रसव की संभावित तारीख़ और जाँच का कैलेंडर निकालें। अपना BMI जानें।', 'Work out the due date and check-up calendar from the last period, and find your BMI.'), ld: [crumbLd(trail, p)],
+    add('tools.html', { title: T('सेहत के टूल: प्रसव की तारीख़, BMI, दवा का चार्ट | Noble Care Hospital, सीकर', 'Health Tools: Due Date, BMI, Medicine Chart | Noble Care Hospital, Sikar'), desc: T('आसान हिंदी में सेहत के मुफ़्त टूल: प्रसव की तारीख़, BMI, BP और शुगर की डायरी, दवा का चार्ट, इमरजेंसी कार्ड और CPR की ताल।', 'Free health tools in simple words: due date, BMI, BP and sugar diary, medicine chart, emergency card and CPR beat.'), ld: [crumbLd(trail, p)],
       body: `${pageTop(p, trail, t(U.tools), T('यहाँ भरी जानकारी आपके फ़ोन में ही रहती है, अस्पताल तक नहीं जाती।', 'What you type here stays on your phone and is not sent to the hospital.'))}
-<section class="wrap sec two even"><div class="card" id="due"><h2>${T('प्रसव की संभावित तारीख़', 'Expected due date')}</h2><form class="calc" data-calc="due" data-plan="${esc(JSON.stringify(M.pregnancyPlan.map(([a, b, x]) => [a, b, t(x)])))}"><div class="f"><label for="lmp">${T('आख़िरी माहवारी का पहला दिन', 'First day of the last period')}</label><input id="lmp" type="date" required></div><button class="btn main">${T('तारीख़ देखें', 'Show date')}</button></form><div class="result" role="status"></div><p class="hint">${T('सही तारीख़ सोनोग्राफ़ी के बाद डॉक्टर बताते हैं। कुछ ही बच्चे ठीक इसी दिन होते हैं। भ्रूण के लिंग की जाँच करना या कराना क़ानूनन अपराध है।', 'Your doctor confirms the date after a scan. Few babies arrive exactly on the day. Finding out the sex of an unborn baby is a crime in India.')}</p></div>
-<div class="card" id="bmi"><h2>${T('BMI: वज़न सही है या नहीं', 'BMI: is your weight right?')}</h2><form class="calc" data-calc="bmi"><div class="f"><label for="kg">${T('वज़न (किलो)', 'Weight (kg)')}</label><input id="kg" type="number" inputmode="decimal" min="25" max="250" step="0.1" required></div><div class="f pair"><label for="ft">${T('लंबाई (फ़ुट और इंच)', 'Height (feet and inches)')}</label><input id="ft" type="number" inputmode="numeric" min="4" max="7" required placeholder="${T('फ़ुट', 'ft')}"><input id="in" type="number" inputmode="numeric" min="0" max="11" placeholder="${T('इंच', 'in')}" aria-label="${T('इंच', 'Inches')}"></div><button class="btn main">${T('BMI देखें', 'Show BMI')}</button></form><div class="result" role="status"></div><p class="hint">${T('18 साल से ऊपर के लोगों के लिए। गर्भवती महिलाओं पर लागू नहीं।', 'For adults above 18. Does not apply in pregnancy.')}</p></div></section>` });
+<div class="wrap sec">${toolGroups.map(([g, name]) => { const rows = tools.filter((x) => x.group === g).map((x) => ifTool(x, linkRow(p, `tools/${x.slug}.html`, x.icon, x.name, x.line).replace('<li>', `<li id="${{ 'due-date': 'due', bmi: 'bmi' }[x.slug] || x.slug}">`).replace('</b>', (tpl ? wrap('wait.' + x.slug, ` <span class="wait">${T('जाँच बाकी', 'Not checked yet')}</span>`) : '') + '</b>'))).join(''); const all = `<section class="tool-set"><h2>${t(name)}</h2><ul class="depts">${rows}</ul></section>`; return tpl ? wrap('toolset.' + g, all) : all; }).join('\n')}</div>` });
+    const bodies = toolBody({ T, t, esc, icon, H, tel, eachDoc, eachScheme, list, ifDocs, dept, link: (f) => rel(base + 'tools/x.html', base + f) });
+    for (const x of tools) {
+      if (x.doc && !tpl) continue; // has no ready page: it waits for the doctor, see tools_on() in api/lib.php
+      const f = `tools/${x.slug}.html`, at = base + f, way = [[t(U.health), 'health.html'], [t(U.tools), 'tools.html'], [t(x.name)]];
+      add(f, { title: `${t(x.name)} | Noble Care Hospital, ${T('सीकर', 'Sikar')}`, desc: `${t(x.line)}${T('। मुफ़्त टूल, आपकी जानकारी फ़ोन में ही रहती है।', '. A free tool. Your details stay on your phone.')}`, ld: [crumbLd(way, at)], tool: true,
+        body: `${pageTop(at, way, t(x.name), t(x.line))}
+${bodies[x.slug]()}
+<div class="wrap narrow more-tools"><p class="hint">${T('यह टूल डॉक्टर की सलाह की जगह नहीं है। यहाँ भरी जानकारी आपके फ़ोन से बाहर नहीं जाती।', "This tool does not replace a doctor's advice. What you type here never leaves your phone.")}${x.base ? ` ${T('आधार:', 'Based on')} ${t(x.base)}${/[।.]$/.test(t(x.base)) ? '' : T('।', '.')}` : ''}</p><noscript><p class="note">${T('इस टूल के लिए JavaScript चालू होना चाहिए।', 'This tool needs JavaScript.')}</p></noscript><p class="more"><a href="../tools.html">${icon('calc')}${T('सेहत के सारे टूल', 'All health tools')}</a></p></div>` });
+    }
   }
 
   // ---- search, notices, about, booking status ----
@@ -405,7 +416,7 @@ ${ifDocs(c.dept, `<section class="wrap sec tight">${head(T('किन्हे�
     const people = eachDept('all', (d) => row([t(d.name), t(d.line), `departments/${d.slug}.html`, `${d.name.join(' ')} ${d.kw}`])) + eachDoc((d) => row([t(d.name), t(d.speciality), `doctors/${d.slug}.html`, `${d.name.join(' ')} ${d.speciality.join(' ')} ${dept(d.dept).kw} doctor`]));
     const rest = [...M.conditions.map((c) => [t(c.name), t(c.line), `conditions/${c.slug}.html`, `${c.name.join(' ')} ${c.kw}`]), ...M.emergencies.map((x) => [t(x.name), t(U.guide), `emergency-guide.html#${x.id}`, `${x.name.join(' ')} ${x.kw}`])].map(row).join('')
       + ifShow('blog', eachPost((b) => row([t(b.title), t(b.desc), `blog/${b.slug}.html`, `${b.title.join(' ')} ${b.tag.join(' ')}`]))) + ifShow('schemes', eachScheme((s) => row([t(s.name), T('दस्तावेज़ और मान्यता', 'Documents and cover'), 'schemes.html', `${s.name.join(' ')} ${s.full.join(' ')} yojana card cashless bima insurance`])))
-      + ifShow('faq', eachFaq(() => '', (q) => row([t(q), t(U.faq), 'faq.html', q.join(' ')]))) + ifShow('tools', row([t(U.tools), T('प्रसव की तारीख़ और BMI', 'Due date and BMI'), 'tools.html', 'due date delivery prasav bmi vajan calculator'])) + ifShow('packages', row([t(U.pack), '', 'health-packages.html', 'package checkup janch price'])) + ifShow('notices', row([t(U.notices), '', 'notices.html', 'camp notice suchna'])) + ifShow('jobs', row([t(U.jobs), T('ख़ाली पद देखें और आवेदन करें', 'See openings and apply'), 'careers.html', 'naukri job jobs vacancy bharti career staff nurse resume cv kaam'])) + ifShow('admission', row([t(U.admit), T('काग़ज़, कमरे, मिलने का समय और छुट्टी', 'Papers, rooms, visiting hours and discharge'), 'admission.html', 'bharti admit admission kamra room ward rent kiraya visiting milne ka samay discharge chhutti'])) + ifShow('feedback', row([t(U.voice), T('अपनी बात अस्पताल के प्रबंधन तक पहुँचाएँ', 'Write to the hospital management'), 'feedback.html', 'shikayat complaint sujhav suggestion feedback rai']));
+      + ifShow('faq', eachFaq(() => '', (q) => row([t(q), t(U.faq), 'faq.html', q.join(' ')]))) + ifShow('tools', row([t(U.tools), T('सारे टूल एक जगह', 'All tools in one place'), 'tools.html', 'tool calculator health sehat']) + tools.map((x) => ifTool(x, row([t(x.name), t(x.line), `tools/${x.slug}.html`, `${x.name.join(' ')} ${x.kw}`]))).join('')) + ifShow('packages', row([t(U.pack), '', 'health-packages.html', 'package checkup janch price'])) + ifShow('notices', row([t(U.notices), '', 'notices.html', 'camp notice suchna'])) + ifShow('jobs', row([t(U.jobs), T('ख़ाली पद देखें और आवेदन करें', 'See openings and apply'), 'careers.html', 'naukri job jobs vacancy bharti career staff nurse resume cv kaam'])) + ifShow('admission', row([t(U.admit), T('काग़ज़, कमरे, मिलने का समय और छुट्टी', 'Papers, rooms, visiting hours and discharge'), 'admission.html', 'bharti admit admission kamra room ward rent kiraya visiting milne ka samay discharge chhutti'])) + ifShow('feedback', row([t(U.voice), T('अपनी बात अस्पताल के प्रबंधन तक पहुँचाएँ', 'Write to the hospital management'), 'feedback.html', 'shikayat complaint sujhav suggestion feedback rai']));
     const last = [[t(U.contact), t(H.address), 'contact.html', 'address pata map rasta phone number'], [t(U.mine), T('बुकिंग की स्थिति देखें', 'Check a booking'), 'my-appointment.html', 'appointment booking status']];
     const all = esc('[' + people + rest + JSON.stringify(last).slice(1)), index = tpl ? markFilter(markContacts(all, 'J'), 'J') : all;
     add('search.html', { title: T('खोजें | Noble Care Hospital, सीकर', 'Search | Noble Care Hospital, Sikar'), desc: T('बीमारी, डॉक्टर, विभाग या योजना खोजें।', 'Search conditions, doctors, departments and schemes.'), noindex: true,
@@ -503,7 +514,7 @@ ${ifDocs(c.dept, `<section class="wrap sec tight">${head(T('किन्हे�
 }
 
 // Remove pages of schemes that are no longer active, then build both languages.
-for (const d of ['schemes', 'en/schemes', 'api/tpl']) fs.rmSync(path.join(out, d), { recursive: true, force: true });
+for (const d of ['schemes', 'en/schemes', 'tools', 'en/tools', 'api/tpl']) fs.rmSync(path.join(out, d), { recursive: true, force: true });
 const pages = [...site(0), ...site(1)];
 site(0, true); site(1, true);
 fs.writeFileSync(path.join(out, 'api/tpl/.htaccess'), 'Require all denied\n');
@@ -513,7 +524,7 @@ fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallo
 
 // Names the booking API and staff panel need
 fs.mkdirSync(path.join(out, 'api'), { recursive: true });
-fs.writeFileSync(path.join(out, 'api/content.json'), JSON.stringify({ doctors: D.doctors.map((d) => ({ slug: d.slug, name: d.name, dept: d.dept, also: d.also || '', speciality: d.speciality })), departments: C.departments.map((d) => ({ slug: d.slug, icon: d.icon, facility: !!d.facility, emergency: !!d.emergency, name: d.name, line: d.line, intro: d.intro, signs: d.signs, urgent: d.urgent, bring: d.bring, article: ['', ''], kw: deptWords[d.slug] || '' })), hospital: { phone: H.phone, whatsapp: H.whatsapp, email: H.email, place: H.place }, icons, jobs: jobWords, voice: voiceWords, schemes: C.schemes.map((s) => ({ slug: s.slug, name: s.name, full: s.full, who: s.who, docs: s.docs })), posts: posts.map((b) => ({ slug: b.slug, icon: b.icon, dept: b.dept || '', tag: b.tag, title: b.title, desc: b.desc, body: [asText(b.body, 0), asText(b.body, 1)] })), faqs: faqs.map((g) => ({ id: code(g.title[0]), title: g.title, locked: !!g.locked, items: g.items.map(([q, a]) => ({ id: code(q[0]), q, a })) })) }).replaceAll(H.phone + ' पर', '{phone} पर').replaceAll('Call ' + H.phone, 'Call {phone}'));
+fs.writeFileSync(path.join(out, 'api/content.json'), JSON.stringify({ doctors: D.doctors.map((d) => ({ slug: d.slug, name: d.name, dept: d.dept, also: d.also || '', speciality: d.speciality })), departments: C.departments.map((d) => ({ slug: d.slug, icon: d.icon, facility: !!d.facility, emergency: !!d.emergency, name: d.name, line: d.line, intro: d.intro, signs: d.signs, urgent: d.urgent, bring: d.bring, article: ['', ''], kw: deptWords[d.slug] || '' })), hospital: { phone: H.phone, whatsapp: H.whatsapp, email: H.email, place: H.place }, icons, tools: tools.map(({ slug, group, icon, doc, name, line, base }) => ({ slug, group, icon, doc: !!doc, name, line, base: base || ['', ''] })), toolGroups, jobs: jobWords, voice: voiceWords, schemes: C.schemes.map((s) => ({ slug: s.slug, name: s.name, full: s.full, who: s.who, docs: s.docs })), posts: posts.map((b) => ({ slug: b.slug, icon: b.icon, dept: b.dept || '', tag: b.tag, title: b.title, desc: b.desc, body: [asText(b.body, 0), asText(b.body, 1)] })), faqs: faqs.map((g) => ({ id: code(g.title[0]), title: g.title, locked: !!g.locked, items: g.items.map(([q, a]) => ({ id: code(q[0]), q, a })) })) }).replaceAll(H.phone + ' पर', '{phone} पर').replaceAll('Call ' + H.phone, 'Call {phone}'));
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify({ name: H.name, short_name: 'Noble Care', lang: 'hi', start_url: './', display: 'minimal-ui', background_color: '#F0FDFA', theme_color: '#0F766E', icons: [192, 512].map((n) => ({ src: `images/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) }));
 
 const missing = [...['opd', 'established', 'beds', 'surgeries', 'googleRating', 'googleReviews'].filter((k) => H[k] == null), !D.activeSchemes.length && 'activeSchemes', !has('images/hero.jpg') && 'images/hero.jpg', !D.gallery.length && 'gallery', !D.reviews.length && 'reviews', !D.packages.length && 'packages',

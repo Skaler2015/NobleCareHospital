@@ -338,3 +338,4 @@ legend { padding: 0 8px; font-weight: 700; font-size: 1.2rem; }
   .ptable { border: 1px solid #999; border-radius: 0; } .ptable th, .ptable td { padding: 5px 8px; border-bottom: 1px solid #999; } .sheet { break-inside: auto; } tr { break-inside: avoid; }
 }
 @media (max-width: 760px) { .apls .apl { grid-template-columns: auto minmax(0, 1fr); } .apl .side { grid-column: 1 / -1; } }
+.acts.start { justify-content: flex-start; margin-top: 14px; } .sw .tag { flex: none; }

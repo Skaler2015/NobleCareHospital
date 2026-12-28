@@ -67,6 +67,7 @@ function view_cookie(string $v, int $until): void { setcookie('nch_view', $v, ['
 function pages_work(array $c): bool {
     require_once __DIR__ . '/../api/web.php';
     try {
+        $c['check'] = true; // also the tools that are switched off
         $dir = __DIR__ . '/../api/tpl/'; $all = array_merge(glob($dir . '*.html'), glob($dir . '*/*.html'), glob($dir . 'en/*/*.html'));
         if (count($all) < 50) return false;
         foreach ($all as $f) { $p = substr($f, strlen($dir)); if (!str_ends_with($f, '/_.html') && !in_array(web_part($p), $c['hide'], true) && !web_page($p, $c)) return false; }
