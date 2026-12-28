@@ -5,9 +5,10 @@ require __DIR__ . '/lib.php';
 if (!db()) json_out(['live' => false], 200, 'public, max-age=60');
 $today = date('Y-m-d');
 // Every doctor is listed, so a leave shows even when nothing else has been filled in for them
+$look = previewing(); $now = $look ? draft_content() : content();
 $docs = [];
-foreach (content()['doctors'] as $d) $docs[$d['slug']] = ['degree' => '', 'reg' => '', 'exp' => ['', ''], 'photo' => '', 'week' => [], 'leaves' => []];
-foreach (q('SELECT * FROM doctors') as $d) $docs[$d['slug']] = ['degree' => $d['degree'], 'reg' => $d['reg'], 'exp' => [$d['exp_hi'], $d['exp_en'] ?: $d['exp_hi']], 'photo' => $d['photo'], 'week' => [], 'leaves' => []];
+foreach ($now['doctors'] as $d) $docs[$d['slug']] = ['degree' => '', 'reg' => '', 'exp' => ['', ''], 'photo' => '', 'week' => [], 'leaves' => []];
+foreach (q('SELECT * FROM doctors') as $d) if (isset($docs[$d['slug']])) $docs[$d['slug']] = ['degree' => $d['degree'], 'reg' => $d['reg'], 'exp' => [$d['exp_hi'], $d['exp_en'] ?: $d['exp_hi']], 'photo' => $d['photo'], 'week' => [], 'leaves' => []];
 foreach (q('SELECT * FROM shifts ORDER BY dow, s') as $s) if (isset($docs[$s['slug']])) $docs[$s['slug']]['week'][$s['dow']][] = [$s['s'], $s['e']];
 foreach (q('SELECT * FROM leaves WHERE d2>=? AND d1<=? ORDER BY d1, d2', [$today, date('Y-m-d', strtotime('+60 days'))]) as $l) {
     if (!isset($docs[$l['slug']])) continue;
@@ -33,4 +34,4 @@ json_out(['live' => true, 'today' => $today, 'booking' => booking_on(), 'opd' =>
     'established' => setting('established'), 'beds' => setting('beds'), 'surgeries' => setting('surgeries'), 'rating' => setting('rating'), 'ratingCount' => setting('rating_count'), 'reviewUrl' => setting('review_url'),
     'payUrl' => setting('pay_url'), 'video' => setting('video') === '1',
     'schemes' => array_values(array_filter(content()['schemes'], fn($s) => in_array($s['slug'], $codes, true))),
-    'doctors' => (object)$docs, 'items' => $items, 'photos' => $photos], 200, 'public, max-age=60');
+    'doctors' => (object)$docs, 'items' => $items, 'photos' => $photos], 200, $look ? 'no-store' : 'public, max-age=60');

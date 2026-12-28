@@ -9,6 +9,7 @@
   var T = function (hi, eng) { return en ? eng : hi; };
   var site = new URL('..', document.currentScript.src), api = new URL('api/', site).href;
   var store = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+  var CALL = ($('.bar-em b') || {}).textContent || ''; // the hospital's phone, as this page shows it
   // Builds an element; text always goes in as text, never as HTML
   var h = function (tag, attrs, kids) {
     var el = document.createElement(tag);
@@ -121,7 +122,7 @@
         var r = m.x.r;
         return h('li', {}, h('a', { class: 'dept', href: r[2] }, h('span', {}, [h('b', {}, r[0]), h('small', {}, r[1])])));
       }));
-      $('.count').textContent = !words.length ? '' : hits.length ? T(hits.length + ' नतीजे', hits.length + (hits.length === 1 ? ' result' : ' results')) : T('कुछ नहीं मिला। दूसरा शब्द लिखें या 01572-271272 पर पूछें।', 'Nothing found. Try another word or call 01572-271272.');
+      $('.count').textContent = !words.length ? '' : hits.length ? T(hits.length + ' नतीजे', hits.length + (hits.length === 1 ? ' result' : ' results')) : T('कुछ नहीं मिला। दूसरा शब्द लिखें या ' + CALL + ' पर पूछें।', 'Nothing found. Try another word or call ' + CALL + '.');
     };
     box2.value = new URLSearchParams(location.search).get('q') || '';
     box2.addEventListener('input', run);
@@ -270,7 +271,7 @@
 
   // Booking status page
   var STATE = { new: ['अस्पताल को मिल गया है, पक्का होना बाकी है', 'Received, waiting for confirmation'], confirmed: ['पक्का है', 'Confirmed'], done: ['पूरा हुआ', 'Completed'], noshow: ['इस समय आप नहीं आए', 'Missed'], cancelled: ['रद्द हो गया है', 'Cancelled'] };
-  var ERR = { busy: ['बहुत बार कोशिश हुई। थोड़ी देर बाद करें या 01572-271272 पर कॉल करें।', 'Too many tries. Please wait a while or call 01572-271272.'], many: ['इस नंबर से आज कई बुकिंग हो चुकी हैं। 01572-271272 पर कॉल करें।', 'Several bookings were made with this number today. Please call 01572-271272.'], none: ['इस नंबर से कोई अपॉइंटमेंट नहीं मिला। बुकिंग नंबर और मोबाइल दोबारा देखें।', 'No appointment found. Check the booking number and mobile number.'], fail: ['अभी जवाब नहीं मिला। 01572-271272 पर कॉल करें।', 'No reply just now. Please call 01572-271272.'] };
+  var ERR = { busy: ['बहुत बार कोशिश हुई। थोड़ी देर बाद करें या ' + CALL + ' पर कॉल करें।', 'Too many tries. Please wait a while or call ' + CALL + '.'], many: ['इस नंबर से आज कई बुकिंग हो चुकी हैं। ' + CALL + ' पर कॉल करें।', 'Several bookings were made with this number today. Please call ' + CALL + '.'], none: ['इस नंबर से कोई अपॉइंटमेंट नहीं मिला। बुकिंग नंबर और मोबाइल दोबारा देखें।', 'No appointment found. Check the booking number and mobile number.'], fail: ['अभी जवाब नहीं मिला। ' + CALL + ' पर कॉल करें।', 'No reply just now. Please call ' + CALL + '.'] };
   var tell = function (k) { return (ERR[k] || ERR.fail)[L]; };
   var chk = $('.check');
   if (chk) {

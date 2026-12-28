@@ -9,5 +9,5 @@ $refs = refs(str('ref', 20)); $phone = mobile(str('phone', 30));
 if (!allow('status|' . client(), 20, 3600) || !allow('status|' . $phone, 20, 3600)) json_out(['error' => 'busy'], 429);
 $a = $refs && $phone !== '' ? q('SELECT ref,doctor,dept,date,slot,status FROM appts WHERE ref IN (?,?) AND phone=?', [$refs[0], $refs[1] ?? '', $phone])->fetch() : false;
 if (!$a) json_out(['error' => 'none'], 404);
-$d = doctor($a['doctor']);
+$d = any_doctor($a['doctor']);
 json_out(['ref' => $a['ref'], 'status' => $a['status'], 'date' => $a['date'], 'slot' => $a['slot'], 'doctor' => $d ? $d['name'] : null, 'dept' => $a['dept'] ? [dept_name($a['dept']), dept_name($a['dept'], 1)] : null]);

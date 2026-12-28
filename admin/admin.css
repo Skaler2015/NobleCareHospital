@@ -48,8 +48,17 @@ legend { padding: 0 8px; font-weight: 700; font-size: 1.2rem; }
 .ptable th, .ptable td { padding: 10px 14px; border: 1px solid var(--line); text-align: left; font-weight: 400; overflow-wrap: anywhere; }
 .ptable + p { margin: 10px 0; }
 .pmain .steps li { overflow-wrap: anywhere; }
+.plist li > .btn, .plist li > form { flex: none; } .plist .btn { white-space: nowrap; }
+.twin { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.side { display: flex; align-items: center; gap: 14px; flex: none; }
+.pend { border: 2px solid #B7791F; } .pend h2 { margin: 0; } .pend .tabs { gap: 14px; } .pend .tabs .btn { margin: 0; }
+.pend .ticks li { padding-left: 0; }
+.plist .gone { opacity: .8; }
 @media (max-width: 760px) {
-  .ptop { padding: 10px 16px; }
+  .twin { grid-template-columns: 1fr; }
+  .ptop { padding: 10px 16px; justify-content: space-between; }
+  .ptop nav { order: 3; flex: 1 0 100%; }
+  .ptop nav a { padding: 8px 10px; }
   .appt { grid-template-columns: 1fr; }
   .acts { justify-content: flex-start; max-width: none; }
   .tabs .btn { margin-left: 0; }

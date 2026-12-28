@@ -65,7 +65,7 @@ function bot_t(string $hi, string $en): string { return ['hi' => $hi, 'en' => $e
 function bot_date(string $d): string { $t = strtotime($d); return bot_l() ? date('j F', $t) : date('j', $t) . ' ' . MONTHS[(int)date('n', $t) - 1]; }
 function bot_day(string $d): string { $t = strtotime($d); return (bot_l() ? date('l', $t) : DAYS[(int)date('w', $t)]) . ', ' . bot_date($d); }
 function bot_time(string $t): string { $h = (int)substr($t, 0, 2); return bot_l() ? date('g:i A', strtotime($t)) : ($h < 12 ? 'सुबह' : ($h < 16 ? 'दोपहर' : ($h < 20 ? 'शाम' : 'रात'))) . ' ' . (($h % 12) ?: 12) . ':' . substr($t, 3); }
-function bot_who(string $slug): string { return doctor($slug)['name'][bot_l()] ?? bot_t('अस्पताल बताएगा', 'The hospital will advise'); }
+function bot_who(string $slug): string { return any_doctor($slug)['name'][bot_l()] ?? bot_t('अस्पताल बताएगा', 'The hospital will advise'); }
 /** Lower case, without nukta and with one nasal sign, so different spellings match. */
 function bot_norm(string $v): string {
     $v = strtr($v, ['क़' => 'क', 'ख़' => 'ख', 'ग़' => 'ग', 'ज़' => 'ज', 'ड़' => 'ड', 'ढ़' => 'ढ', 'फ़' => 'फ', 'य़' => 'य', "\u{0958}" => 'क', "\u{0959}" => 'ख', "\u{095A}" => 'ग', "\u{095B}" => 'ज', "\u{095C}" => 'ड', "\u{095D}" => 'ढ', "\u{095E}" => 'फ', "\u{095F}" => 'य', "\u{093C}" => '', 'ँ' => 'ं']);
@@ -86,27 +86,27 @@ function bot_drop(string $phone): void { if (bot_lang() === '') q('DELETE FROM w
 /** The first screen of every chat. */
 function bot_language(string $to, string $phone, string $first = ''): void {
     q('DELETE FROM wa_chat WHERE phone=?', [$phone]);
-    bot_buttons($to, ($first !== '' ? $first . "\n\n" : '') . "नमस्ते, *Noble Care Hospital, सीकर* में आपका स्वागत है।\nWelcome to *Noble Care Hospital, Sikar*.\n\nअपनी भाषा चुनें।\nPlease choose your language.\n\n*इमरजेंसी / Emergency (24×7):* " . HOSPITAL_PHONE, ['l:hi' => 'हिंदी', 'l:en' => 'English']);
+    bot_buttons($to, ($first !== '' ? $first . "\n\n" : '') . "नमस्ते, *Noble Care Hospital, सीकर* में आपका स्वागत है।\nWelcome to *Noble Care Hospital, Sikar*.\n\nअपनी भाषा चुनें।\nPlease choose your language.\n\n*इमरजेंसी / Emergency (24×7):* " . h_phone(), ['l:hi' => 'हिंदी', 'l:en' => 'English']);
 }
 function bot_menu(string $to, string $phone, string $first = ''): void {
     bot_drop($phone);
-    bot_buttons($to, ($first !== '' ? $first . "\n\n" : '') . bot_t("यहाँ से आप अपॉइंटमेंट ले सकते हैं। यहाँ जवाब अपने आप आते हैं, इलाज की सलाह नहीं मिलती।\n\n*इमरजेंसी (24×7):* " . HOSPITAL_PHONE . " पर कॉल करें।\n\nFor English, type \"English\".", "You can book an appointment here. Replies are automatic and do not give medical advice.\n\n*Emergency (24×7):* call " . HOSPITAL_PHONE . ".\n\nहिंदी के लिए \"हिंदी\" लिखें।"),
+    bot_buttons($to, ($first !== '' ? $first . "\n\n" : '') . bot_t("यहाँ से आप अपॉइंटमेंट ले सकते हैं। यहाँ जवाब अपने आप आते हैं, इलाज की सलाह नहीं मिलती।\n\n*इमरजेंसी (24×7):* " . h_phone() . " पर कॉल करें।\n\nFor English, type \"English\".", "You can book an appointment here. Replies are automatic and do not give medical advice.\n\n*Emergency (24×7):* call " . h_phone() . ".\n\nहिंदी के लिए \"हिंदी\" लिखें।"),
         ['book' => bot_t('अपॉइंटमेंट लें', 'Book appointment'), 'mine' => bot_t('मेरी बुकिंग देखें', 'My bookings'), 'talk' => bot_t('अस्पताल से बात करें', 'Contact hospital')]);
 }
 function bot_contact(string $to): void {
     $opd = setting(bot_l() ? 'opd_en' : 'opd_hi');
-    bot_text($to, "*Noble Care Hospital*\n" . bot_t('बस डिपो तिराहा, सीकर', 'Bus Depot Tiraha, Sikar') . "\n\n*" . bot_t('फ़ोन', 'Phone') . ':* ' . HOSPITAL_PHONE . "\n*WhatsApp:* https://wa.me/91" . HOSPITAL_WHATSAPP . ($opd !== '' ? "\n*OPD:* $opd" : '') . "\n*" . bot_t('इमरजेंसी', 'Emergency') . ":* 24×7\n\n" . bot_t('अपॉइंटमेंट के लिए "मेनू" लिखें।', 'To book an appointment, type "menu".'));
+    bot_text($to, "*Noble Care Hospital*\n" . bot_t(h_place() . ', सीकर', h_place(1) . ', Sikar') . "\n\n*" . bot_t('फ़ोन', 'Phone') . ':* ' . h_phone() . "\n*WhatsApp:* https://wa.me/91" . h_whatsapp() . ($opd !== '' ? "\n*OPD:* $opd" : '') . "\n*" . bot_t('इमरजेंसी', 'Emergency') . ":* 24×7\n\n" . bot_t('अपॉइंटमेंट के लिए "मेनू" लिखें।', 'To book an appointment, type "menu".'));
 }
 function bot_mine(string $to, string $phone): void {
     $rows = q("SELECT ref,doctor,date,slot,status FROM appts WHERE phone=? AND (date>=? OR (date='' AND created>=?)) ORDER BY date='', date, slot LIMIT 5", [$phone, date('Y-m-d'), date('Y-m-d', strtotime('-7 days'))])->fetchAll();
-    if (!$rows) { bot_buttons($to, bot_t('इस WhatsApp नंबर से आगे का कोई अपॉइंटमेंट नहीं मिला। किसी दूसरे नंबर से बुक किया हो तो ' . HOSPITAL_PHONE . ' पर पूछें।', 'No upcoming appointment was found for this WhatsApp number. If you booked with another number, call ' . HOSPITAL_PHONE . '.'), ['book' => bot_t('अपॉइंटमेंट लें', 'Book appointment'), 'talk' => bot_t('अस्पताल से बात करें', 'Contact hospital')]); return; }
+    if (!$rows) { bot_buttons($to, bot_t('इस WhatsApp नंबर से आगे का कोई अपॉइंटमेंट नहीं मिला। किसी दूसरे नंबर से बुक किया हो तो ' . h_phone() . ' पर पूछें।', 'No upcoming appointment was found for this WhatsApp number. If you booked with another number, call ' . h_phone() . '.'), ['book' => bot_t('अपॉइंटमेंट लें', 'Book appointment'), 'talk' => bot_t('अस्पताल से बात करें', 'Contact hospital')]); return; }
     $say = ['new' => bot_t('अस्पताल की पुष्टि बाकी है', 'Waiting for the hospital to confirm'), 'confirmed' => bot_t('पक्का है', 'Confirmed'), 'done' => bot_t('दिखा दिया', 'Visit done'), 'noshow' => bot_t('इस समय आप नहीं आए', 'Missed'), 'cancelled' => bot_t('रद्द हो गया है', 'Cancelled')];
-    bot_text($to, '*' . bot_t('आपकी बुकिंग', 'Your bookings') . "*\n\n" . implode("\n\n", array_map(fn($a) => '*' . $a['ref'] . "*\n" . ($a['doctor'] !== '' ? bot_who($a['doctor']) : bot_t('डॉक्टर अस्पताल बताएगा', 'The hospital will advise which doctor')) . "\n" . ($a['date'] ? bot_day($a['date']) : bot_t('तारीख़ तय नहीं', 'Date not fixed')) . ($a['slot'] ? ', ' . bot_time($a['slot']) : '') . "\n" . $say[$a['status']], $rows)) . "\n\n" . bot_t('बदलने या रद्द करने के लिए ' . HOSPITAL_PHONE . ' पर कॉल करें।', 'To change or cancel, call ' . HOSPITAL_PHONE . '.'));
+    bot_text($to, '*' . bot_t('आपकी बुकिंग', 'Your bookings') . "*\n\n" . implode("\n\n", array_map(fn($a) => '*' . $a['ref'] . "*\n" . ($a['doctor'] !== '' ? bot_who($a['doctor']) : bot_t('डॉक्टर अस्पताल बताएगा', 'The hospital will advise which doctor')) . "\n" . ($a['date'] ? bot_day($a['date']) : bot_t('तारीख़ तय नहीं', 'Date not fixed')) . ($a['slot'] ? ', ' . bot_time($a['slot']) : '') . "\n" . $say[$a['status']], $rows)) . "\n\n" . bot_t('बदलने या रद्द करने के लिए ' . h_phone() . ' पर कॉल करें।', 'To change or cancel, call ' . h_phone() . '.'));
 }
 /** The departments that have a doctor, in the website's order. */
 function bot_dept_list(): array { return array_values(array_intersect(array_keys(content()['depts']), array_column(content()['doctors'], 'dept'))); }
 function bot_depts(string $to, string $phone, string $first = ''): void {
-    if (!booking_on()) { bot_drop($phone); bot_text($to, bot_t('ऑनलाइन बुकिंग अभी बंद है। अपॉइंटमेंट के लिए ' . HOSPITAL_PHONE . ' पर कॉल करें।', 'Online booking is closed at the moment. Please call ' . HOSPITAL_PHONE . ' for an appointment.')); return; }
+    if (!booking_on()) { bot_drop($phone); bot_text($to, bot_t('ऑनलाइन बुकिंग अभी बंद है। अपॉइंटमेंट के लिए ' . h_phone() . ' पर कॉल करें।', 'Online booking is closed at the moment. Please call ' . h_phone() . ' for an appointment.')); return; }
     bot_keep($phone, 'dept', []);
     $rows = array_map(fn($s) => ['p:' . $s, dept_name($s, bot_l())], array_slice(bot_dept_list(), 0, 9));
     $rows[] = ['p:any', bot_t('पता नहीं, सलाह चाहिए', 'Not sure, please advise'), bot_t('अस्पताल बताएगा कि किस डॉक्टर को दिखाएँ', 'The hospital will tell you which doctor to see')];
@@ -135,7 +135,7 @@ function bot_days(string $slug, string $from): array {
 function bot_dates(string $to, string $phone, array $d, string $from = '', string $first = ''): void {
     [$rows, $next] = bot_days($d['doctor'], $from);
     $who = doctor($d['doctor'])['name'][bot_l()] ?? '';
-    if (!$rows) { bot_depts($to, $phone, bot_t(($who ?: 'अस्पताल') . ' के लिए अभी ऑनलाइन कोई दिन ख़ाली नहीं है। ' . HOSPITAL_PHONE . ' पर पूछें या दोबारा चुनें।', 'No day is free online for ' . ($who ?: 'the hospital') . ' right now. Call ' . HOSPITAL_PHONE . ' or choose again.')); return; }
+    if (!$rows) { bot_depts($to, $phone, bot_t(($who ?: 'अस्पताल') . ' के लिए अभी ऑनलाइन कोई दिन ख़ाली नहीं है। ' . h_phone() . ' पर पूछें या दोबारा चुनें।', 'No day is free online for ' . ($who ?: 'the hospital') . ' right now. Call ' . h_phone() . ' or choose again.')); return; }
     bot_keep($phone, 'date', ['doctor' => $d['doctor']]);
     if ($next !== '') $rows[] = ['t+:' . $next, bot_t('और आगे की तारीख़ें', 'Later dates')];
     $off = $who === '' ? [] : q('SELECT d1,d2 FROM leaves WHERE slug=? AND d2>=? AND d1<=? ORDER BY d1 LIMIT 3', [$d['doctor'], date('Y-m-d'), date('Y-m-d', strtotime('+14 days'))])->fetchAll();
@@ -169,7 +169,7 @@ function bot_confirm(string $to, string $phone, array $d): void {
 function bot_book(string $to, string $phone, array $d, bool $test): void {
     if (!booking_on()) { bot_depts($to, $phone); return; }
     if ((int)q("SELECT COUNT(*) FROM appts WHERE phone=? AND created>=? AND status IN ('new','confirmed')", [$phone, date('Y-m-d H:i:s', time() - 86400)])->fetchColumn() >= 4 || !allow('book-day', 400, 86400)) {
-        bot_drop($phone); bot_text($to, bot_t('इस नंबर से आज और बुकिंग नहीं हो सकती। ' . HOSPITAL_PHONE . ' पर कॉल करें।', 'No more bookings can be made from this number today. Please call ' . HOSPITAL_PHONE . '.')); return;
+        bot_drop($phone); bot_text($to, bot_t('इस नंबर से आज और बुकिंग नहीं हो सकती। ' . h_phone() . ' पर कॉल करें।', 'No more bookings can be made from this number today. Please call ' . h_phone() . '.')); return;
     }
     $a = ['name' => $d['name'], 'phone' => $phone, 'dept' => doctor($d['doctor'])['dept'] ?? '', 'doctor' => $d['doctor'], 'date' => $d['date'], 'slot' => $d['slot'], 'note' => $test ? '[WhatsApp बॉट की जाँच]' : '[WhatsApp से बुकिंग]', 'lang' => bot_lang()];
     purge();
@@ -217,10 +217,10 @@ function bot_handle(array $m): void {
 
     if ($text !== '' && preg_match('/इमरजेंसी|इमर्जेंसी|emergency|एक्सीडेंट|एक्सिडेंट|accident|दुर्घटना|बेहोश|unconscious|(सीने|छाती) (में|मे) (तेज )?दर्द|chest pain|heart attack|हार्ट अटैक|दिल का दौरा|सांस नही|सांस नहीं|सांस लेने (में|मे)|खून (बह|नही रुक|नहीं रुक)|जहर|सांप|snake|लकवा|(can ?not|can.?t|not) breath|bleeding|poison|snake ?bite|paralysis/u', $n)) {
         bot_drop($phone);
-        bot_text($to, bot_t("*इमरजेंसी हो तो यहाँ इंतज़ार न करें, अभी कॉल करें।*\n\n*अस्पताल (24×7):* " . HOSPITAL_PHONE . "\n*सरकारी एम्बुलेंस:* 108\n*आपातकालीन सेवा:* 112\n\nसामान्य अपॉइंटमेंट के लिए \"मेनू\" लिखें।", "*In an emergency do not wait here, call now.*\n\n*Hospital (24×7):* " . HOSPITAL_PHONE . "\n*Government ambulance:* 108\n*Emergency services:* 112\n\nFor a normal appointment, type \"menu\"."));
+        bot_text($to, bot_t("*इमरजेंसी हो तो यहाँ इंतज़ार न करें, अभी कॉल करें।*\n\n*अस्पताल (24×7):* " . h_phone() . "\n*सरकारी एम्बुलेंस:* 108\n*आपातकालीन सेवा:* 112\n\nसामान्य अपॉइंटमेंट के लिए \"मेनू\" लिखें।", "*In an emergency do not wait here, call now.*\n\n*Hospital (24×7):* " . h_phone() . "\n*Government ambulance:* 108\n*Emergency services:* 112\n\nFor a normal appointment, type \"menu\"."));
         return;
     }
-    if ($tap === '' && $text === '') { bot_text($to, bot_t("यहाँ सिर्फ़ लिखे हुए मैसेज पढ़े जाते हैं। फ़ोटो, रिपोर्ट या आवाज़ वाला मैसेज अस्पताल को यहाँ भेजें: https://wa.me/91" . HOSPITAL_WHATSAPP . "\n\nअपॉइंटमेंट के लिए \"मेनू\" लिखें।", "Only typed messages are read here. Send photos, reports or voice messages to the hospital here: https://wa.me/91" . HOSPITAL_WHATSAPP . "\n\nTo book an appointment, type \"menu\".")); return; }
+    if ($tap === '' && $text === '') { bot_text($to, bot_t("यहाँ सिर्फ़ लिखे हुए मैसेज पढ़े जाते हैं। फ़ोटो, रिपोर्ट या आवाज़ वाला मैसेज अस्पताल को यहाँ भेजें: https://wa.me/91" . h_whatsapp() . "\n\nअपॉइंटमेंट के लिए \"मेनू\" लिखें।", "Only typed messages are read here. Send photos, reports or voice messages to the hospital here: https://wa.me/91" . h_whatsapp() . "\n\nTo book an appointment, type \"menu\".")); return; }
     if ($speak !== '') { bot_lang($speak); bot_menu($to, $phone); return; }
     // The language comes first, whatever the patient wrote or pressed
     if (bot_lang() === '') { bot_language($to, $phone, $tap === '' || in_array($tap, ['book', 'mine', 'talk'], true) ? '' : "यह बटन पुराना हो गया है, इससे कुछ बुक नहीं हुआ।\nThis button has expired. Nothing was booked."); return; }
@@ -230,7 +230,7 @@ function bot_handle(array $m): void {
     if ($tap === 'book') { bot_depts($to, $phone); return; }
     if ($tap === 'mine') { bot_mine($to, $phone); return; }
     if ($tap === 'talk') { bot_contact($to); return; }
-    if ($tap === 'stop' || ($text !== '' && preg_match('/^(रद्द|रद्द करें|cancel|stop|रहने दें|बंद)$/u', $n))) { bot_menu($to, $phone, $step !== '' ? bot_t('ठीक है, कुछ बुक नहीं हुआ।', 'All right, nothing was booked.') : bot_t('पहले की बुकिंग बदलने या रद्द करने के लिए ' . HOSPITAL_PHONE . ' पर कॉल करें।', 'To change or cancel an earlier booking, call ' . HOSPITAL_PHONE . '.')); return; }
+    if ($tap === 'stop' || ($text !== '' && preg_match('/^(रद्द|रद्द करें|cancel|stop|रहने दें|बंद)$/u', $n))) { bot_menu($to, $phone, $step !== '' ? bot_t('ठीक है, कुछ बुक नहीं हुआ।', 'All right, nothing was booked.') : bot_t('पहले की बुकिंग बदलने या रद्द करने के लिए ' . h_phone() . ' पर कॉल करें।', 'To change or cancel an earlier booking, call ' . h_phone() . '.')); return; }
     if ($tap !== '') {
         [$k, $v] = explode(':', $tap, 2) + ['', ''];
         if ($k === 'p' && $v === 'any') { bot_dates($to, $phone, ['doctor' => '']); return; }

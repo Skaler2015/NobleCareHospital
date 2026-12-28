@@ -92,7 +92,7 @@ export const departments = [
     bring: ['डॉक्टर का पर्चा, ऑपरेशन या डिस्चार्ज के काग़ज़ और X-Ray', "The doctor's prescription, surgery or discharge papers and X-rays"],
   },
   {
-    slug: 'emergency', icon: 'siren', emergency: true,
+    slug: 'emergency', icon: 'siren', facility: true, emergency: true,
     name: ['24×7 इमरजेंसी', '24×7 Emergency'],
     line: ['दिन हो या रात, छुट्टी हो या त्योहार', 'Day or night, holidays included'],
     intro: ['इमरजेंसी में अपॉइंटमेंट की ज़रूरत नहीं है। पहले 01572-271272 पर कॉल करें, मरीज़ की हालत और अपनी जगह बताएँ, फिर निकलें।',
@@ -109,7 +109,7 @@ export const departments = [
     bring: ['मरीज़ की चल रही दवाएँ, पुराने पर्चे और पहचान पत्र। न मिलें तो इनके लिए रुकें नहीं', "The patient's medicines, old prescriptions and ID. Do not delay if you cannot find them"],
   },
   {
-    slug: 'icu-operation-theatre', icon: 'bed',
+    slug: 'icu-operation-theatre', icon: 'bed', facility: true,
     name: ['ICU और ऑपरेशन थिएटर', 'ICU & Operation Theatre'],
     line: ['गंभीर मरीज़ों की देखभाल और ऑपरेशन की सुविधा', 'Care for critical patients, and surgery on site'],
     intro: ['ICU और ऑपरेशन थिएटर अस्पताल के अंदर ही हैं। भर्ती या ऑपरेशन से पहले परिवार को क्या पूछना और क्या तैयार रखना चाहिए, यह यहाँ पढ़ें।',
@@ -127,7 +127,7 @@ export const departments = [
     bring: ['पहचान पत्र, योजना या बीमा कार्ड और सारी पुरानी रिपोर्ट', 'ID, scheme or insurance card and all earlier reports'],
   },
   {
-    slug: 'laboratory-xray', icon: 'lab',
+    slug: 'laboratory-xray', icon: 'lab', facility: true,
     name: ['लैब और डिजिटल X-Ray', 'Laboratory & Digital X-Ray'],
     line: ['जाँच के लिए बाहर भटकने की ज़रूरत नहीं', 'Get tested without leaving the hospital'],
     intro: ['डॉक्टर जो जाँच लिखें, उसके लिए लैब और डिजिटल X-Ray अस्पताल में ही उपलब्ध हैं। आने से पहले फ़ोन पर पूछ लें कि आपकी जाँच यहाँ होती है और रिपोर्ट कब मिलेगी।',
@@ -145,7 +145,7 @@ export const departments = [
     bring: ['डॉक्टर का पर्चा और पुरानी रिपोर्ट, ताकि तुलना हो सके', "The doctor's prescription and earlier reports for comparison"],
   },
   {
-    slug: 'pharmacy', icon: 'pill',
+    slug: 'pharmacy', icon: 'pill', facility: true,
     name: ['फ़ार्मेसी', 'Pharmacy'],
     line: [`OPD के लिए ${phHi}, इमरजेंसी के लिए 24×7`, `OPD patients ${phEn}, emergency patients 24×7`],
     intro: [`OPD के मरीज़ों के लिए ${phHi} खुली रहती है। इमरजेंसी के मरीज़ों के लिए 24×7 खुली है।`,
@@ -201,6 +201,7 @@ export const checkups = [
 ];
 
 // {tel} और {wa} की जगह फ़ोन और WhatsApp के लिंक लगते हैं।
+// {docs:विभाग-का-slug} की जगह उस विभाग के डॉक्टरों के नाम, {depts:care} और {depts:facility} की जगह विभागों के नाम।
 export const faqs = [
   { title: ['पता और समय', 'Location and hours'], items: [
     [['अस्पताल कहाँ है?', 'Where is the hospital?'], ['Noble Care Hospital सीकर में बस डिपो तिराहा पर है। संपर्क पेज पर नक्शा और रास्ता देखने का बटन है।', 'Noble Care Hospital is at Bus Depot Tiraha, Sikar. The contact page has a map and a directions button.']],
@@ -220,12 +221,12 @@ export const faqs = [
     [['क्या पुरानी रिपोर्ट WhatsApp पर भेज सकते हैं?', 'Can I send old reports on WhatsApp?'], ['पहले {tel} पर पूछ लें कि भेजनी है या नहीं। आते समय असली रिपोर्ट साथ ज़रूर रखें।', 'Ask on {tel} first whether they are needed. Always bring the originals with you.']],
   ] },
   { title: ['डॉक्टर और विभाग', 'Doctors and departments'], items: [
-    [['अस्पताल में कौन-से विभाग हैं?', 'Which departments does the hospital have?'], ['हड्डी रोग, स्त्री एवं प्रसूति रोग, जनरल सर्जरी, हृदय रोग और फ़िज़ियोथेरेपी। साथ में 24×7 इमरजेंसी, ICU, ऑपरेशन थिएटर, लैब, डिजिटल X-Ray और फ़ार्मेसी।', 'Orthopaedics, Obstetrics & Gynaecology, General Surgery, Cardiology and Physiotherapy, with 24×7 emergency, ICU, operation theatre, laboratory, digital X-ray and pharmacy.']],
-    [['हड्डी और जोड़ों के दर्द के लिए किसे दिखाएँ?', 'Whom should I see for bone and joint pain?'], ['हड्डी रोग विभाग में डॉ. डी. पी. चौधरी और डॉ. संजीव चौधरी हैं।', 'Dr. D. P. Choudhary and Dr. Sanjeev Choudhary are in the Orthopaedics department.']],
-    [['गर्भावस्था और महिलाओं की तकलीफ़ के लिए कौन हैं?', "Whom should I see for pregnancy and women's health?"], ['डॉ. सपना कस्वां, स्त्री एवं प्रसूति रोग।', 'Dr. Sapna Kaswan, Obstetrics & Gynaecology.']],
-    [['ऑपरेशन की सलाह के लिए किसे दिखाएँ?', 'Whom should I see about an operation?'], ['हर्निया, पथरी, अपेंडिक्स जैसी तकलीफ़ों के लिए डॉ. महेश राव, जनरल सर्जरी। हड्डी के ऑपरेशन के लिए हड्डी रोग विभाग।', 'Dr. Mahesh Rao, General Surgery, for problems such as hernia, gallstones or appendix. For bone surgery, see Orthopaedics.']],
-    [['दिल की जाँच के लिए कौन हैं?', 'Whom should I see for a heart check-up?'], ['डॉ. राकेश ओला, हृदय रोग।', 'Dr. Rakesh Ola, Cardiology.']],
-    [['फ़िज़ियोथेरेपी के लिए किससे मिलें?', 'Whom should I see for physiotherapy?'], ['डॉ. एम. डी. काजला, फ़िज़ियोथेरेपी। पहले से किसी डॉक्टर को दिखाया हो तो पर्चा साथ लाएँ।', 'Dr. M. D. Kajla, Physiotherapy. Bring the prescription if you have already seen a doctor.']],
+    [['अस्पताल में कौन-से विभाग हैं?', 'Which departments does the hospital have?'], ['{depts:care}। साथ में {depts:facility}।', '{depts:care}. Also {depts:facility}.']],
+    [['हड्डी और जोड़ों के दर्द के लिए किसे दिखाएँ?', 'Whom should I see for bone and joint pain?'], ['हड्डी रोग विभाग में: {docs:orthopaedics}।', 'In the Orthopaedics department: {docs:orthopaedics}.']],
+    [['गर्भावस्था और महिलाओं की तकलीफ़ के लिए कौन हैं?', "Whom should I see for pregnancy and women's health?"], ['स्त्री एवं प्रसूति रोग विभाग में: {docs:gynaecology-obstetrics}।', 'In Obstetrics & Gynaecology: {docs:gynaecology-obstetrics}.']],
+    [['ऑपरेशन की सलाह के लिए किसे दिखाएँ?', 'Whom should I see about an operation?'], ['हर्निया, पथरी, अपेंडिक्स जैसी तकलीफ़ों के लिए जनरल सर्जरी विभाग में: {docs:general-surgery}। हड्डी के ऑपरेशन के लिए हड्डी रोग विभाग।', 'For problems such as hernia, gallstones or appendix, in General Surgery: {docs:general-surgery}. For bone surgery, see Orthopaedics.']],
+    [['दिल की जाँच के लिए कौन हैं?', 'Whom should I see for a heart check-up?'], ['हृदय रोग विभाग में: {docs:cardiology}।', 'In the Cardiology department: {docs:cardiology}.']],
+    [['फ़िज़ियोथेरेपी के लिए किससे मिलें?', 'Whom should I see for physiotherapy?'], ['फ़िज़ियोथेरेपी विभाग में: {docs:physiotherapy}। पहले से किसी डॉक्टर को दिखाया हो तो पर्चा साथ लाएँ।', 'In the Physiotherapy department: {docs:physiotherapy}. Bring the prescription if you have already seen a doctor.']],
     [['समझ नहीं आ रहा किस डॉक्टर को दिखाएँ, क्या करें?', 'I am not sure which doctor to see. What should I do?'], ['फ़ॉर्म में "पता नहीं, सलाह चाहिए" चुनें या {tel} पर अपनी तकलीफ़ बताएँ। अस्पताल आपको सही विभाग बताएगा।', 'Choose "Not sure, please advise" in the form or describe the problem on {tel}. The hospital will guide you to the right department.']],
   ] },
   { title: ['सुविधाएँ और जाँच', 'Facilities and tests'], items: [

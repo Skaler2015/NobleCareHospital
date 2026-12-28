@@ -8,7 +8,7 @@ ini_set('display_errors', '0');
 
 const STATUSES = ['new' => 'नया', 'confirmed' => 'पक्का', 'done' => 'दिखा दिया', 'noshow' => 'नहीं आए', 'cancelled' => 'रद्द'];
 const DAYS = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
-const HOSPITAL_PHONE = '01572-271272';
+// Who gets booking messages and the bot's test chat until the panel says otherwise
 const HOSPITAL_WHATSAPP = '9462538430';
 const HOSPITAL_EMAIL = 'noblesikar@gmail.com';
 
@@ -64,6 +64,13 @@ function db(bool $create = false): ?PDO {
         PRAGMA user_version=3;');
         $p->exec('COMMIT');
     }
+    if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 4) {
+        $p->exec('BEGIN IMMEDIATE');
+        if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 4) $p->exec('
+        CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, data TEXT NOT NULL);
+        PRAGMA user_version=4;');
+        $p->exec('COMMIT');
+    }
     return $pdo = $p;
 }
 
@@ -72,10 +79,67 @@ function setting(string $k, string $default = ''): string { $v = q('SELECT v FRO
 function set_setting(string $k, string $v): void { q('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', [$k, $v]); }
 function booking_on(): bool { return db() !== null && setting('booking') === '1'; }
 
-/** Doctor, department and scheme names exported by _build/build.mjs */
-function content(): array { static $c = null; return $c ??= json_decode((string)file_get_contents(__DIR__ . '/content.json'), true); }
-function doctor(string $slug): ?array { foreach (content()['doctors'] as $d) if ($d['slug'] === $slug) return $d; return null; }
+// ---- doctors, departments and contact details ----
+// The website as built is in content.json (made by _build/build.mjs). What the owner changes in
+// the panel is kept apart, as a small list of changes: {contact:{…}, depts:{slug:{…}}, doctors:{slug:{…}}}.
+// 'site_draft' holds changes only the owner sees; 'site_live' is the number of the published version.
+function base_content(): array { static $c = null; return $c ??= json_decode((string)file_get_contents(__DIR__ . '/content.json'), true); }
+function site_changes(string $which): array {
+    if (!db()) return [];
+    if ($which === 'draft' && ($j = setting('site_draft')) !== '') return json_decode($j, true) ?: [];
+    $id = setting('site_live');
+    return $id === '' ? [] : (json_decode((string)q('SELECT data FROM versions WHERE id=?', [$id])->fetchColumn(), true) ?: []);
+}
+/** Same phone number written for people, for tel: links and for WhatsApp links. */
+function contact_forms(array $h): array {
+    $n = fn(string $v) => ltrim(preg_replace('/\D/', '', $v), '0');
+    $wa = $n($h['whatsapp']);
+    return ['phone' => $h['phone'], 'tel' => '+91' . $n($h['phone']), 'intl' => '+91-' . ltrim($h['phone'], '0'), 'wa' => $h['whatsapp'], 'wan' => '91' . $wa, 'email' => $h['email'], 'place' => $h['place']];
+}
+/** The built website with a list of changes laid over it. */
+function merge_content(array $c, array $ch): array {
+    $h = contact_forms(array_replace($c['hospital'], $ch['contact'] ?? []));
+    $care = $fac = [];
+    $depts = $c['departments'];
+    foreach ($ch['depts'] ?? [] as $slug => $d) if (!empty($d['new'])) $depts[] = ['slug' => $slug] + $d + ['emergency' => false];
+    foreach ($depts as $d) {
+        $d = array_replace($d, $ch['depts'][$d['slug']] ?? []);
+        $d['intro'] = str_replace('{phone}', $h['phone'], $d['intro']);
+        if ($d['facility']) $fac[] = $d; else $care[] = $d;
+    }
+    $depts = array_merge($care, $fac);
+    $docs = $gone = [];
+    $all = $c['doctors'];
+    foreach ($ch['doctors'] ?? [] as $slug => $d) if (!empty($d['new'])) $all[] = ['slug' => $slug] + $d;
+    $known = array_column($depts, null, 'slug');
+    foreach ($all as $d) {
+        $d = array_replace($d, $ch['doctors'][$d['slug']] ?? []);
+        if (!empty($d['gone']) || !isset($known[$d['dept']])) $gone[] = $d; else $docs[] = $d;
+    }
+    return ['hospital' => $h, 'departments' => $depts, 'depts' => array_map(fn($d) => $d['name'], $known), 'doctors' => $docs, 'gone' => $gone] + $c;
+}
+/** True while the owner is looking at unpublished changes: a random key in the cookie, its hash and end time here. */
+function previewing(): bool {
+    static $on = null;
+    if ($on !== null) return $on;
+    $k = $_COOKIE['nch_view'] ?? '';
+    if (!is_string($k) || strlen($k) !== 48 || !db()) return $on = false;
+    [$hash, $end] = explode('|', setting('site_view', '|0'));
+    return $on = $hash !== '' && time() < (int)$end && hash_equals($hash, hash('sha256', $k));
+}
+/** What everybody sees now. */
+function content(): array { static $c = null; return $c ??= merge_content(base_content(), site_changes('live')); }
+/** The same with the owner's unpublished changes. */
+function draft_content(): array { return merge_content(base_content(), site_changes('draft')); }
+function find_doctor(array $c, string $slug): ?array { foreach ($c['doctors'] as $d) if ($d['slug'] === $slug) return $d; return null; }
+function doctor(string $slug): ?array { return find_doctor(content(), $slug); }
+/** Also finds a doctor who has left, for the name on old bookings. */
+function any_doctor(string $slug): ?array { return doctor($slug) ?? find_doctor(['doctors' => content()['gone']], $slug); }
 function dept_name(string $slug, int $l = 0): string { return content()['depts'][$slug][$l] ?? ''; }
+function h_phone(): string { return content()['hospital']['phone']; }
+/** The hospital's own WhatsApp for patients. A landline here is the bot's number, so then the usual mobile is given. */
+function h_whatsapp(): string { $n = substr(content()['hospital']['wan'], 2); return preg_match('/^[6-9]\d{9}$/', $n) ? $n : HOSPITAL_WHATSAPP; }
+function h_place(int $l = 0): string { return content()['hospital']['place'][$l]; }
 
 function json_send(array $data, int $code = 200, string $cache = 'no-store'): void {
     http_response_code($code);
@@ -191,7 +255,7 @@ function book(array $a): array {
 function notify(string $ref, array $a): void {
     $to = setting('notify_email', HOSPITAL_EMAIL);
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
-    $d = doctor($a['doctor']);
+    $d = any_doctor($a['doctor']);
     $body = "वेबसाइट से नया अपॉइंटमेंट आया है।\n\nबुकिंग नंबर: $ref\nविभाग: " . (dept_name($a['dept']) ?: 'सलाह चाहिए') . "\nडॉक्टर: " . ($d ? $d['name'][0] : 'कोई भी')
         . "\nतारीख़: " . ($a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं') . ' ' . $a['slot'] . "\n\nमरीज़ की जानकारी देखने और पक्का करने के लिए:\nhttps://noblecarehospital.com/admin/\n";
     @mail($to, '=?UTF-8?B?' . base64_encode("नया अपॉइंटमेंट $ref") . '?=', chunk_split(base64_encode($body)),
@@ -211,7 +275,7 @@ function doctor_wa(string $slug): string { return $slug === '' ? '' : (string)q(
 function wa_values(array $a): array {
     // Letters only: a name typed on the website can never carry a link or a number to the doctor.
     $name = trim(preg_replace('/\s+/u', ' ', preg_replace("/[^\\p{L}\\p{M}\\x{200C}\\x{200D} '-]/u", ' ', $a['name'])));
-    return [doctor($a['doctor'])['name'][0] ?? 'डॉक्टर साहब', mb_substr($name, 0, 40) ?: 'नाम पैनल में देखें', $a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं', $a['slot'] ? date('g:i A', strtotime($a['slot'])) : 'तय नहीं', $a['phone'], $a['ref']];
+    return [any_doctor($a['doctor'])['name'][0] ?? 'डॉक्टर साहब', mb_substr($name, 0, 40) ?: 'नाम पैनल में देखें', $a['date'] ? date('d-m-Y', strtotime($a['date'])) : 'तय नहीं', $a['slot'] ? date('g:i A', strtotime($a['slot'])) : 'तय नहीं', $a['phone'], $a['ref']];
 }
 
 /** The address of this hospital's sending number at Meta. */
@@ -294,7 +358,7 @@ function wa_send(string $to, array $values): string {
 
 /** Tells the hospital's own number about one booking; the last problem is shown in the panel. */
 function wa_hospital(array $a): void {
-    $to = hospital_wa(); $d = doctor($a['doctor']);
+    $to = hospital_wa(); $d = any_doctor($a['doctor']);
     if (!wa_on() || $to === '' || $to === doctor_wa($a['doctor'])) return;
     $v = wa_values($a); $v[0] = 'Noble Care टीम (' . ($d ? $d['name'][0] : 'डॉक्टर तय नहीं') . ')';
     set_setting('wa_self_err', allow('wa-day', 300, 86400) ? wa_send($to, $v) : 'आज के 300 मैसेज पूरे हो गए।');

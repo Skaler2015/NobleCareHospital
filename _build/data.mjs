@@ -14,6 +14,7 @@ export const hospital = {
   whatsapp: '94625 38430',
   whatsappNumber: '919462538430',
   email: 'noblesikar@gmail.com',
+  place: ['बस डिपो तिराहा', 'Bus Depot Tiraha'], // नीचे के दोनों पतों में भी यही लिखें
   address: ['बस डिपो तिराहा, सीकर, राजस्थान', 'Bus Depot Tiraha, Sikar, Rajasthan'],
   mapQuery: 'Noble Care Hospital, Bus Depot Tiraha, Sikar, Rajasthan',
 
