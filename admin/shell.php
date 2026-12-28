@@ -47,8 +47,9 @@ function tile(string $icon, string $label, string $value, string $sub, string $h
 function asset(string $f): string { return $f . '?v=' . substr(md5_file(__DIR__ . '/' . $f), 0, 8); }
 function page(string $title, string $body, string $cur = '', string $sub = ''): never {
     global $me;
-    $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);
+    $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); $undo = $flash && !empty($_SESSION['undo']['show']); if ($undo) $_SESSION['undo']['show'] = false;
     $note = $flash ? '<p class="toast' . ($flash[1] ? ' bad' : '') . '" role="status">' . ic($flash[1] ? 'alert' : 'ok') . '<span>' . e($flash[0]) . '</span></p>' : '';
+    if ($undo) $note = '<div class="undo">' . $note . '<form method="post">' . act('undo') . '<button class="btn line sm">' . ic('undo') . 'वापस लें</button></form></div>';
     echo '<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0B4F4A"><title>' . e($title) . ' | Noble Care पैनल</title><link rel="icon" href="../images/favicon.svg"><script src="' . asset('theme.js') . '"></script><link rel="stylesheet" href="' . asset('../css/style.css') . '"><link rel="stylesheet" href="' . asset('admin.css') . '"></head>';
     $mark = '<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#fff"/><path d="M18 9h8v9h9v8h-9v9h-8v-9H9v-8h9z" fill="#0F766E"/></svg>';
     $foot = '<script src="' . asset('admin.js') . '" defer></script></body></html>';

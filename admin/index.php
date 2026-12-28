@@ -140,7 +140,33 @@ if ($do !== '') {
         if (str('back') === 'home') $back = 'p=home';
         if (!$a || !isset(STATUSES[$s])) go($back);
         q('UPDATE appts SET status=? WHERE id=?', [$s, $id]);
+        if ($a['status'] !== $s) $_SESSION['undo'] = ['was' => [$id => $a['status']], 'to' => $s, 'back' => $back, 'show' => true];
         audit($a['ref'] . ': ' . STATUSES[$s]); go($back, $a['name'] . ': ' . STATUSES[$s] . ($s === 'confirmed' ? '। अब "मरीज़ को WhatsApp" बटन से मरीज़ को बता दें।' : ''));
+    }
+    if ($do === 'bulk') {
+        $w = str('what', 12); $back = 'p=appts&' . http_build_query(['v' => str('v', 10), 'd' => str('d', 10), 'doc' => str('doc', 60), 'q' => str('q', 60)]);
+        $ids = array_slice(array_values(array_unique(array_filter(array_map(fn($x) => is_string($x) ? (int)$x : 0, (array)($_POST['ids'] ?? []))))), 0, 1000);
+        if (!$ids) go($back, 'पहले सूची में मरीज़ चुनें।', true);
+        $in = '(' . implode(',', $ids) . ')';
+        if ($w === 'wa') {
+            $n = 0; $err = '';
+            foreach (q("SELECT * FROM appts WHERE id IN $in AND status IN ('new','confirmed') AND wa_state<>'sent' AND doctor IN (SELECT slug FROM doctors WHERE wa<>'') ORDER BY date, slot LIMIT 20")->fetchAll() as $a) { if (($err = wa_doctor($a)) !== '') break; $n++; }
+            audit("$n सूचनाएँ डॉक्टर को भेजीं");
+            go($back, ($n ? "$n सूचनाएँ डॉक्टर को भेज दीं। " : '') . ($err !== '' ? 'आगे की नहीं गईं। ' . $err : ($n ? '' : 'इनमें भेजने लायक कोई सूचना नहीं है। या तो पहले जा चुकी है, या डॉक्टर का WhatsApp नंबर नहीं भरा है।')), $err !== '' || !$n);
+        }
+        if (!isset(STATUSES[$w]) || $w === 'new') go($back);
+        db()->beginTransaction();
+        $was = q("SELECT id, status FROM appts WHERE id IN $in AND status IN " . ($w === 'confirmed' ? "('new')" : "('new','confirmed')"))->fetchAll(PDO::FETCH_KEY_PAIR);
+        if ($was) q('UPDATE appts SET status=? WHERE id IN (' . implode(',', array_keys($was)) . ')', [$w]);
+        db()->commit();
+        if (!$was) go($back, 'इनमें बदलने लायक कोई नहीं था।', true);
+        $_SESSION['undo'] = ['was' => $was, 'to' => $w, 'back' => $back, 'show' => true];
+        audit(count($was) . ' अपॉइंटमेंट: ' . STATUSES[$w]); go($back, count($was) . ' अपॉइंटमेंट: ' . STATUSES[$w] . '।');
+    }
+    if ($do === 'undo') {
+        $u = $_SESSION['undo'] ?? null; unset($_SESSION['undo']); if (!$u) go('p=appts');
+        $n = 0; foreach ($u['was'] as $k => $old) $n += q('UPDATE appts SET status=? WHERE id=? AND status=?', [$old, $k, $u['to']])->rowCount();
+        audit("$n अपॉइंटमेंट का बदलाव वापस लिया"); go($u['back'], 'वापस पहले जैसा कर दिया।');
     }
     if ($do === 'wa') {
         $a = q('SELECT * FROM appts WHERE id=?', [$id])->fetch();
@@ -346,7 +372,7 @@ function appt_rows(string $v, string $d, string $doc, string $s): array {
     elseif ($v === 'day') { $w[] = 'date=?'; $a[] = $d; }
     elseif ($v === 'next') { $w[] = "date>? AND status IN ('new','confirmed')"; $a[] = date('Y-m-d'); }
     if ($doc !== '') { $w[] = 'doctor=?'; $a[] = $doc; }
-    return q('SELECT * FROM appts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . (in_array($v, ['new', 'last'], true) && $s === '' ? 'id DESC' : "date, slot='', slot, id") . ' LIMIT 1000', $a)->fetchAll();
+    return q('SELECT * FROM appts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . (in_array($v, ['new', 'last'], true) && $s === '' ? 'id DESC' : ($v === 'all' || $s !== '' ? 'date DESC' : 'date') . ", slot='', slot, id") . ' LIMIT 1000', $a)->fetchAll();
 }
 function wa_text(array $a): string {
     $d = any_doctor($a['doctor']); $en = $a['lang'] === 'en'; $l = (int)$en;
@@ -368,48 +394,7 @@ function wa_doctor_text(array $a): string {
 }
 
 if (in_array($p, ['home', 'ping', 'print', 'patient', 'stats'], true)) require __DIR__ . '/home.php';
-if ($p === 'appts' || $p === 'csv') {
-    $v = in_array($get('v'), ['new', 'last', 'day', 'next', 'all'], true) ? $get('v') : (auto_ok() && !new_count() ? 'last' : 'new');
-    $d = is_date($get('d')) ? $get('d') : date('Y-m-d'); $doc = doctor($get('doc')) ? $get('doc') : ''; $s = trim($get('q'));
-    if (($digits = mobile($s)) !== '') $s = $digits;
-    $rows = appt_rows($v, $d, $doc, $s);
-    if ($p === 'csv') {
-        audit('सूची डाउनलोड की (' . count($rows) . ')');
-        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="appointments-' . date('Y-m-d') . '.csv"');
-        write_csv(fopen('php://output', 'w'), $rows);
-        exit;
-    }
-    $n = new_count(); $today = date('Y-m-d');
-    $h = '<div class="tabs">';
-    foreach (['new' => (auto_ok() ? 'पक्का करना बाकी' : 'नए') . " ($n)", 'last' => 'हाल में आए', 'day' => $d === $today ? 'आज' : dmy($d), 'next' => 'आगे के', 'all' => 'सभी'] as $k => $name) $h .= '<a href="./?p=appts&amp;v=' . $k . ($k === 'day' ? '&amp;d=' . $d : '') . '"' . ($k === $v && $s === '' ? ' aria-current="page"' : '') . '>' . $name . '</a>';
-    $h .= '<a class="btn main sm" href="./?p=new">' . ic('plus') . 'फ़ोन वाला अपॉइंटमेंट जोड़ें</a></div>';
-    if (!booking_on() && $owner) $h .= '<p class="note em"><span>वेबसाइट से बुकिंग अभी बंद है, मरीज़ का फ़ॉर्म WhatsApp पर जाता है। <a href="./?p=settings">अस्पताल की जानकारी</a> में जाकर चालू करें।</span></p>';
-    // The week ahead, with the number of patients on each day
-    $week = q("SELECT date, COUNT(*) FROM appts WHERE date BETWEEN ? AND ? AND status<>'cancelled' GROUP BY date", [$today, date('Y-m-d', strtotime('+6 days'))])->fetchAll(PDO::FETCH_KEY_PAIR);
-    $h .= '<div class="days">';
-    for ($i = 0; $i < 7; $i++) { $x = date('Y-m-d', strtotime("+$i days")); $c = (int)($week[$x] ?? 0); $h .= '<a href="./?p=appts&amp;v=day&amp;d=' . $x . '"' . ($v === 'day' && $s === '' && $d === $x ? ' aria-current="date"' : '') . '><small>' . ($i === 0 ? 'आज' : ($i === 1 ? 'कल' : mb_substr(DAYS[(int)date('w', strtotime($x))], 0, -3))) . '</small><b>' . (int)date('j', strtotime($x)) . '</b><span>' . ($c ? "$c मरीज़" : 'ख़ाली') . '</span></a>'; }
-    $h .= '</div><form class="filter"><input type="hidden" name="p" value="appts"><input type="hidden" name="v" value="' . ($s !== '' ? 'all' : 'day') . '"><label>तारीख़ <input type="date" name="d" value="' . e($d) . '"></label><label>डॉक्टर <select name="doc">' . doctor_options($doc, 'सभी') . '</select></label><label class="by">खोजें <input name="q" value="' . e($s) . '" placeholder="नाम, मोबाइल या नंबर"></label><button class="btn line sm">देखें</button>' . ($v === 'day' && $s === '' ? '<a class="btn line sm" href="./?p=print&amp;d=' . $d . '&amp;doc=' . e($doc) . '">' . ic('print') . 'सूची छापें</a>' : '') . '</form>';
-    if ($s !== '') $h .= '<p class="found">"' . e($s) . '" के लिए ' . count($rows) . ' अपॉइंटमेंट मिले। <a href="./?p=appts">खोज हटाएँ</a></p>';
-    if (!$rows) $h .= '<div class="empty">' . ic('appts') . '<p>' . ($v === 'new' && $s === '' ? 'कोई नया अपॉइंटमेंट बाकी नहीं है।' : 'यहाँ कोई अपॉइंटमेंट नहीं है।') . '</p></div>';
-    $auto = wa_on(); $nums = q("SELECT slug, wa FROM doctors WHERE wa<>''")->fetchAll(PDO::FETCH_KEY_PAIR);
-    $times = $rows ? q('SELECT phone, COUNT(*) FROM appts GROUP BY phone HAVING COUNT(*)>1')->fetchAll(PDO::FETCH_KEY_PAIR) : [];
-    foreach ($rows as $a) {
-        $keep = '<input type="hidden" name="id" value="' . $a['id'] . '">'; foreach (['v' => $v, 'd' => $d, 'doc' => $doc, 'q' => $s] as $k => $x) $keep .= '<input type="hidden" name="' . $k . '" value="' . e($x) . '">';
-        $btn = fn(string $st, string $label, string $c = 'line') => '<form method="post">' . act('status') . $keep . '<input type="hidden" name="status" value="' . $st . '"><button class="btn sm ' . $c . '">' . $label . '</button></form>';
-        $wn = $nums[$a['doctor']] ?? ''; $live = in_array($a['status'], ['new', 'confirmed'], true); $wa = ''; $told = '';
-        if ($a['wa_state'] === 'sent') $told = '<p class="dim">डॉक्टर को WhatsApp भेजा ' . date('d-m, g:i A', strtotime($a['wa_at'])) . '</p>';
-        elseif ($a['wa_state'] === 'failed' && $live) $told = '<p class="bad">डॉक्टर को WhatsApp नहीं गया। ' . e($a['wa_err']) . '</p>';
-        if ($wn && $live && $auto && $a['wa_state'] !== 'sent') $wa = '<form method="post">' . act('wa') . $keep . '<button class="btn line sm">डॉक्टर को भेजें</button></form>';
-        if ($wn && (($live && !$auto) || ($live && $a['wa_state'] === 'failed') || $a['status'] === 'cancelled')) $wa .= '<a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/91' . e($wn) . '?text=' . rawurlencode(wa_doctor_text($a)) . '">' . ($auto && $live ? 'अपने WhatsApp से भेजें' : 'डॉक्टर को भेजें') . '</a>';
-        $h .= '<article class="appt s-' . $a['status'] . '"><div class="when2">' . ($a['date'] ? '<b>' . ($a['slot'] ? clock12($a['slot']) : 'समय नहीं') . '</b><small>' . ($a['date'] === $today ? 'आज' : (int)date('j', strtotime($a['date'])) . ' ' . HI_MONTHS[(int)date('n', strtotime($a['date']))]) . '</small>' : '<b>तारीख़</b><small>तय नहीं</small>') . '</div><div class="pt"><h2>' . e($a['name']) . ' <span class="tag">' . STATUSES[$a['status']] . '</span></h2><p>' . e(any_doctor($a['doctor'])['name'][0] ?? 'कोई भी डॉक्टर') . ($a['dept'] ? ' · ' . e(dept_name($a['dept'])) : '') . '</p>' . ($a['note'] ? '<p class="saying">' . nl2br(e($a['note'])) . '</p>' : '')
-            . '<p class="dim"><a href="tel:+91' . e($a['phone']) . '">' . e($a['phone']) . '</a> · ' . e($a['ref']) . ' · भेजा ' . date('d-m, g:i A', strtotime($a['created'])) . (isset($times[$a['phone']]) ? ' · <a href="./?p=patient&amp;phone=' . e($a['phone']) . '">इस नंबर से ' . $times[$a['phone']] . ' बुकिंग</a>' : '') . '</p>' . $told . '</div><div class="acts">'
-            . ($a['status'] === 'new' ? $btn('confirmed', 'पक्का करें', 'main') : '') . ($a['status'] === 'confirmed' ? $btn('done', 'दिखा दिया', 'main') . $btn('noshow', 'नहीं आए') : '')
-            . '<a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/91' . e($a['phone']) . '?text=' . rawurlencode(wa_text($a)) . '">मरीज़ को WhatsApp</a>' . $wa
-            . ($live ? $btn('cancelled', 'रद्द करें', 'plain') : '') . '<a class="btn plain sm" href="./?p=edit&amp;id=' . $a['id'] . '">बदलें</a></div></article>';
-    }
-    if ($rows && $owner) $h .= '<p class="gap"><a class="btn line sm" href="./?' . e(http_build_query(['p' => 'csv', 'v' => $v, 'd' => $d, 'doc' => $doc, 'q' => $s])) . '">' . ic('download') . 'Excel के लिए डाउनलोड करें</a></p>';
-    page('अपॉइंटमेंट', '<div' . ($s === '' ? ' data-refresh' : '') . '>' . $h . '</div>', 'appts');
-}
+if ($p === 'appts' || $p === 'csv') require __DIR__ . '/appts.php';
 if ($p === 'new') page('फ़ोन वाला अपॉइंटमेंट', '<form method="post" class="box">' . act('add') . field('name', 'मरीज़ का नाम', $get('name'), '', 'text', 'required') . field('phone', 'मोबाइल नंबर', mobile($get('phone')), '', 'tel', 'required') . '<div class="f"><label for="doctor">डॉक्टर</label><select id="doctor" name="doctor" required>' . doctor_options('', 'चुनें') . '</select></div>' . field('date', 'तारीख़', date('Y-m-d'), '', 'date', 'required') . field('slot', 'समय', '', 'टाइम-टेबल के हिसाब से, जैसे 10:15। टाइम-टेबल न भरा हो तो ख़ाली छोड़ें।', 'time') . area('note', 'तकलीफ़') . '<button class="btn main">जोड़ें</button></form>', 'appts');
 if ($p === 'edit') {
     $a = q('SELECT * FROM appts WHERE id=?', [(int)$get('id')])->fetch() ?: go('p=appts');

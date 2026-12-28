@@ -33,11 +33,11 @@
   // Ask before anything that cannot be taken back
   var sure = $('.sure');
   document.addEventListener('submit', function (e) {
-    var f = e.target, q = f.dataset.confirm, by = e.submitter;
+    var f = e.target, by = e.submitter, q = by && by.dataset.confirm || f.dataset.confirm;
     if (!q || f.dataset.said) return;
     e.preventDefault();
-    if (!sure || !sure.showModal) { if (window.confirm(q)) { f.dataset.said = '1'; f.submit(); } return; }
-    $('p', sure).textContent = q; sure.classList.toggle('red', !!$('.red', f)); sure.showModal(); $('.no', sure).focus();
+    if (!sure || !sure.showModal) { if (window.confirm(q)) { f.dataset.said = '1'; f.requestSubmit(by); } return; }
+    $('p', sure).textContent = q; sure.classList.toggle('red', !!$('.red', f) || !!(by && by.dataset.confirm)); sure.showModal(); $('.no', sure).focus();
     $('.no', sure).onclick = function () { sure.close(); };
     $('.yes', sure).onclick = function () { sure.close(); f.dataset.said = '1'; f.requestSubmit(by); };
   });
@@ -48,6 +48,23 @@
     e.target.dataset.sent = '1'; setTimeout(function () { delete e.target.dataset.sent; delete e.target.dataset.said; }, 6000);
   });
   $$('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
+
+  // Appointments: small menus, a date that opens at once, and work on several at a time
+  document.addEventListener('click', function (e) { $$('.more[open]').forEach(function (m) { if (!m.contains(e.target)) m.open = false; }); });
+  document.addEventListener('keydown', function (e) { var m = e.key === 'Escape' && $('.more[open]'); if (m) { m.open = false; $('summary', m).focus(); } });
+  $$('.more').forEach(function (m) { m.addEventListener('toggle', function () { if (!m.open) return; m.classList.remove('up'); var r = m.lastElementChild.getBoundingClientRect(); if (r.bottom > window.innerHeight - 80 && r.height < m.getBoundingClientRect().top - 80) m.classList.add('up'); }); });
+  $$('[data-go]').forEach(function (i) { i.form.classList.add('js'); i.addEventListener('change', function () { if (i.value && i.value > '2000') i.form.requestSubmit(); }); });
+  $$('.topline .tabs [aria-current], .cal .days [aria-current], .drs [aria-current]').forEach(function (a) { for (var b = a.parentNode; b && b !== body; b = b.parentNode) if (b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).overflowX === 'auto') { b.scrollLeft += a.getBoundingClientRect().left - b.getBoundingClientRect().left - (b.clientWidth - a.offsetWidth) / 2; break; } });
+  var bulk = $('#bulk'), all = $('[data-all]');
+  if (bulk && all) {
+    var ones = $$('.appt input[type=checkbox]');
+    var picked = function () { var n = ones.filter(function (c) { return c.checked; }).length; bulk.hidden = !n; $('[data-picked]', bulk).textContent = n; all.checked = n === ones.length; all.indeterminate = n > 0 && n < ones.length; };
+    var each = function (on) { ones.forEach(function (c) { c.checked = on; }); picked(); };
+    ones.forEach(function (c) { c.addEventListener('change', picked); });
+    all.addEventListener('change', function () { each(all.checked); });
+    $('[data-none]', bulk).addEventListener('click', function () { each(false); all.focus(); });
+    window.addEventListener('pageshow', picked); picked();
+  }
 
   // Articles: buttons that turn the line under the cursor into a heading or a list line, and back
   $$('textarea[data-rich]').forEach(function (a) {
@@ -94,7 +111,7 @@
       var fresh = r.last > last, moved = r.log !== +body.dataset.log;
       if (!fresh && !moved) return;
       if (fresh) { last = r.last; ring(); }
-      var a = document.activeElement, busy = document.hidden || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || (sure && sure.open) || window.scrollY > 200;
+      var a = document.activeElement, busy = document.hidden || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || (sure && sure.open) || window.scrollY > 200 || $('.more[open]') || $('.appt :checked');
       if ($('[data-refresh]') && !busy) { location.reload(); return; }
       if (!fresh) return;
       var t = $('.toast.fresh') || document.createElement('a');
