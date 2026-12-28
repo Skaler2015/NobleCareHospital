@@ -66,6 +66,50 @@
     window.addEventListener('pageshow', picked); picked();
   }
 
+  // Dates: today, tomorrow at one press. Times: the free ones of the chosen doctor
+  var iso = function (n) { var d = new Date(Date.now() + n * 864e5 + 198e5); return d.toISOString().slice(0, 10); };
+  var tell = function (i) { i.dispatchEvent(new Event('change', { bubbles: true })); };
+  $$('[data-quick]').forEach(function (i) {
+    var box = document.createElement('div'); box.className = 'quick2';
+    i.dataset.quick.split(',').forEach(function (x) { var b = document.createElement('button'), k = x.split(':'); b.type = 'button'; b.textContent = k[1]; b.addEventListener('click', function () { i.value = iso(+k[0]); tell(i); }); box.append(b); });
+    i.after(box);
+  });
+  $$('[data-free]').forEach(function (box) {
+    var f = box.closest('form'), slot = f.elements.slot, turn = 0;
+    var mark = function () { $$('button', box).forEach(function (b) { b.setAttribute('aria-pressed', b.value === slot.value); }); };
+    var say = function (t, bad) { var p = document.createElement('p'); p.textContent = t; if (bad) p.className = 'bad'; box.append(p); };
+    var load = function () {
+      var doc = f.elements.doctor.value, day = f.elements.date.value, me = ++turn; if (!doc || !day) { box.hidden = true; return; }
+      fetch('./?p=slots&doctor=' + encodeURIComponent(doc) + '&date=' + day + '&id=' + box.dataset.free).then(function (r) { return r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null; }).then(function (r) {
+        if (me !== turn) return; box.textContent = ''; box.hidden = !r || r.state === 'none'; if (box.hidden) return;
+        if (r.state === 'leave') say('इस दिन डॉक्टर छुट्टी पर हैं।', true); else if (r.state === 'off') say('इस दिन इनकी OPD नहीं है।', true); else if (r.state === 'unknown') say('इनका टाइम-टेबल नहीं भरा है, समय ख़ाली छोड़ सकते हैं।'); else if (!r.slots.length) say('इस दिन के सारे समय भर चुके हैं या निकल गए हैं।', true); else say('ख़ाली समय (' + r.slots.length + ')');
+        r.slots.forEach(function (t) { var h = +t.slice(0, 2), b = document.createElement('button'); b.type = 'button'; b.value = t; b.textContent = (h % 12 || 12) + t.slice(2) + (h < 12 ? ' AM' : ' PM'); b.addEventListener('click', function () { slot.value = t; mark(); }); box.append(b); }); mark();
+      }).catch(function () { box.hidden = true; });
+    };
+    f.addEventListener('change', function (e) { if (e.target.name === 'doctor' || e.target.name === 'date') load(); else if (e.target === slot) mark(); }); load();
+  });
+  // A timetable that is the same from Monday to Saturday
+  $$('[data-copyweek]').forEach(function (p) {
+    p.hidden = false; var f = p.closest('form').elements;
+    $('button', p).addEventListener('click', function () { ['s', 'e'].forEach(function (k) { [0, 1].forEach(function (n) { for (var d = 2; d < 7; d++) f[k + d + '_' + n].value = f[k + '1_' + n].value; }); }); });
+  });
+  // The chosen photo, before it is sent
+  if ($('[data-look]')) body.classList.add('js2');
+  $$('[data-look]').forEach(function (i) {
+    i.addEventListener('change', function () {
+      var l = i.previousElementSibling, was = $('img', l), file = i.files[0]; if (was) { URL.revokeObjectURL(was.src); was.remove(); } $('.i', l).style.display = file ? 'none' : '';
+      if (!file) return; var g = new Image(); g.alt = ''; g.src = URL.createObjectURL(file); l.prepend(g); $('b', l).textContent = file.name;
+    });
+  });
+  // Search inside a long list on the page
+  $$('[data-sift]').forEach(function (i) {
+    var none = i.nextElementSibling, all = $$(i.dataset.sift); i.parentNode.hidden = false;
+    i.addEventListener('input', function () {
+      var w = i.value.trim().toLowerCase(), n = 0; all.forEach(function (l) { var ok = !w || l.textContent.toLowerCase().indexOf(w) >= 0; l.hidden = !ok; if (ok) n++; });
+      $$('.card2', i.closest('main')).forEach(function (c) { if ($('li', c)) c.hidden = !!w && !$$('li', c).some(function (l) { return !l.hidden; }); }); none.hidden = n > 0;
+    });
+  });
+
   // Articles: buttons that turn the line under the cursor into a heading or a list line, and back
   $$('textarea[data-rich]').forEach(function (a) {
     var bar = document.createElement('div'); bar.className = 'fmt';

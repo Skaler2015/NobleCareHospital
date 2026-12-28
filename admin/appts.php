@@ -3,20 +3,6 @@
 declare(strict_types=1);
 if (!isset($me)) { http_response_code(404); exit; }
 
-/** "आज · सोमवार, 28 दिसंबर" */
-function day_head(string $d): string {
-    if ($d === '') return 'तारीख़ तय नहीं';
-    $near = [date('Y-m-d') => 'आज · ', date('Y-m-d', strtotime('+1 day')) => 'कल · '][$d] ?? '';
-    return $near . day_name($d, substr($d, 0, 4) !== date('Y')) . ($d < date('Y-m-d') ? ' · निकल चुकी' : '');
-}
-/** What the website and the bot write in front of the note, as short labels, and the patient's own words. */
-function note_parts(string $note): array {
-    $tags = [];
-    foreach (['[WhatsApp से बुकिंग]' => ['bot', 'WhatsApp से'], '[WhatsApp बॉट की जाँच]' => ['bot', 'बॉट की जाँच'], '[वीडियो परामर्श]' => ['video', 'वीडियो परामर्श']] as $mark => $t)
-        if (str_contains($note, $mark)) { $tags[] = $t; $note = str_replace($mark, '', $note); }
-    return [$tags, trim($note)];
-}
-
 $v = in_array($get('v'), ['new', 'last', 'day', 'next', 'all'], true) ? $get('v') : (auto_ok() && !new_count() ? 'last' : 'new');
 $d = is_date($get('d')) ? $get('d') : date('Y-m-d'); $doc = doctor($get('doc')) ? $get('doc') : ''; $s = trim($get('q'));
 if (($digits = mobile($s)) !== '') $s = $digits;
@@ -53,13 +39,8 @@ if ($held['n'] && wa_on()) {
 $gap = (int)floor((strtotime($d) - strtotime($today)) / 86400 + .1); $from = date('Y-m-d', strtotime("$today " . sprintf('%+d', (int)floor($gap / 7) * 7) . ' days')); $to = date('Y-m-d', strtotime("$from +6 days"));
 $off = q('SELECT slug, d1, d2 FROM leaves WHERE d2>=? AND d1<=?', [$from, $to])->fetchAll(); $away = fn(string $x) => array_column(array_filter($off, fn($l) => $x >= $l['d1'] && $x <= $l['d2']), 'slug');
 $jump = fn(int $k, string $i, string $say) => '<a class="ibtn" href="' . $url(['v' => 'day', 'd' => date('Y-m-d', strtotime("$from " . sprintf('%+d', $k) . ' days')), 'q' => '']) . '" aria-label="' . $say . '" title="' . $say . '">' . ic($i) . '</a>';
-$most = 1; for ($i = 0; $i < 7; $i++) $most = max($most, (int)($on[date('Y-m-d', strtotime("$from +$i days"))] ?? 0));
-$h .= '<section class="cal" aria-label="तारीख़ चुनें">' . $jump(-7, 'back', 'पिछले 7 दिन') . '<div class="days">';
-for ($i = 0; $i < 7; $i++) {
-    $x = date('Y-m-d', strtotime("$from +$i days")); $c = (int)($on[$x] ?? 0); $o = count($away($x)); $k = (int)date('w', strtotime($x));
-    $h .= '<a href="' . $url(['v' => 'day', 'd' => $x, 'q' => '']) . '"' . ($v === 'day' && !$find && $d === $x ? ' aria-current="date"' : '') . ($x === $today ? ' class="now"' : '') . '><small>' . ($x === $today ? 'आज' : mb_substr(DAYS[$k], 0, -3)) . '</small><b>' . (int)date('j', strtotime($x)) . '</b><span>' . ($c ? "$c मरीज़" : 'ख़ाली') . '</span>' . meter($c, $most) . ($o ? '<i>' . $o . ' छुट्टी पर</i>' : '') . '</a>';
-}
-$h .= '</div>' . $jump(7, 'go', 'अगले 7 दिन') . '<form class="pick"><input type="hidden" name="p" value="appts"><input type="hidden" name="v" value="day">' . ($doc !== '' ? '<input type="hidden" name="doc" value="' . e($doc) . '">' : '') . '<label>तारीख़ चुनें <input type="date" name="d" value="' . $d . '" data-go></label><button class="btn line sm">देखें</button></form></section>';
+$h .= '<section class="cal" aria-label="तारीख़ चुनें">' . $jump(-7, 'back', 'पिछले 7 दिन') . week_strip($from, $on, $off, fn($x) => $url(['v' => 'day', 'd' => $x, 'q' => '']), $v === 'day' && !$find ? $d : '');
+$h .= $jump(7, 'go', 'अगले 7 दिन') . '<form class="pick"><input type="hidden" name="p" value="appts"><input type="hidden" name="v" value="day">' . ($doc !== '' ? '<input type="hidden" name="doc" value="' . e($doc) . '">' : '') . '<label>तारीख़ चुनें <input type="date" name="d" value="' . $d . '" data-go></label><button class="btn line sm">देखें</button></form></section>';
 
 // ---- doctors: who has how many in this list; one press shows only theirs ----
 $many = array_count_values(array_column($every, 'doctor')); $pics = q("SELECT slug, photo FROM doctors WHERE photo<>''")->fetchAll(PDO::FETCH_KEY_PAIR); $gone = $away($v === 'day' ? $d : $today);

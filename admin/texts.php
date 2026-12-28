@@ -124,69 +124,65 @@ function text_page(string $p, string $slug): void {
     $id = '<input type="hidden" name="slug" value="' . e($slug) . '">'; $row = fn(string $a, string $b) => '<div class="twin">' . $a . $b . '</div>';
     $pair = fn(string $k, string $label, array $v, int $max, string $hint = '', bool $need = true) => $row(field($k . '_hi', "$label (हिंदी)", $f($k . '_hi', $v[0]), $hint, 'text', "required maxlength=\"$max\""), field($k . '_en', "$label (English)", $f($k . '_en', $v[1]), '', 'text', ($need ? 'required ' : '') . "maxlength=\"$max\""));
     $small = fn(string $do, string $s, string $label, string $ask = '') => '<form method="post"' . ($ask ? ' data-confirm="' . e($ask) . '"' : '') . '>' . act($do) . '<input type="hidden" name="slug" value="' . e($s) . '"><button class="link' . ($ask ? ' red' : '') . '">' . $label . '</button></form>';
-    $back = '<p class="gap"><a href="./?p=site">वेबसाइट बदलें पर लौटें</a></p>';
-    $off = fn(string $part) => in_array($part, $c['hide'], true) ? '<p class="note em"><span>यह हिस्सा अभी छिपा है, मरीज़ों को नहीं दिखेगा। <a href="./?p=sitehide">फिर दिखाएँ</a></span></p>' : '';
+    $up = ['./?p=site', 'वेबसाइट बदलें']; $gone = fn(array $l, string $do, string $title, callable $name) => $l ? fold($title, '<ul class="plist">' . implode('', array_map(fn($x) => '<li><span>' . e($name($x)) . '</span>' . $small($do, $x['id'] ?? $x['slug'], 'वापस रखें') . '</li>', $l)) . '</ul>', true, count($l) . ' यहाँ रखे हैं', 'history') : '';
+    $off = fn(string $part) => in_array($part, $c['hide'], true) ? band('warn', 'यह हिस्सा अभी छिपा है', 'मरीज़ों को नहीं दिखेगा।', '<a class="btn line sm" href="./?p=sitehide">फिर दिखाएँ</a>') : '';
 
     if ($p === 'sitefaqs') {
-        $h = pending_box($c, 'faq.html') . $off('faq') . '<p class="doit"><a class="btn main sm" href="./?p=sitefaq">' . ic('plus') . 'नया सवाल जोड़ें</a></p>'; $was = all_questions($live);
+        $h = pending_box($c, 'faq.html') . $off('faq') . '<div class="sift" hidden><input type="search" placeholder="सवाल खोजें" aria-label="सवाल खोजें" data-sift="#qs li"><p class="found" hidden>इस शब्द वाला कोई सवाल नहीं है।</p></div><div class="stack" id="qs">'; $was = all_questions($live);
         foreach ($c['faqs'] as $g) {
-            $h .= '<h2>' . e($g['title'][0]) . '</h2>' . ($g['locked'] ? '<p><small>इमरजेंसी की सलाह यहाँ से नहीं बदलती, उसे डॉक्टर से जँचवाकर ही बदला जाता है।</small></p>' : '') . '<ul class="plist">';
-            foreach ($g['items'] as $i) $h .= '<li><span><b>' . e($i['q'][0]) . '</b>' . (isset($was[$i['id']]) ? '' : ' <span class="tag">नया</span>') . '<br><small>' . e(mb_strimwidth(text_show($i['a'][0], $c), 0, 130, '…')) . ($i['q'][1] === '' ? ' · सिर्फ़ हिंदी में' : '') . '</small></span>' . ($g['locked'] ? '' : '<a class="btn line sm" href="./?p=sitefaq&amp;slug=' . e($i['id']) . '">बदलें</a>') . '</li>';
-            $h .= ($g['items'] ? '' : '<li class="none">इस हिस्से में कोई सवाल नहीं है।</li>') . '</ul>';
+            $l = $g['locked'] ? '<p><small>इमरजेंसी की सलाह यहाँ से नहीं बदलती, उसे डॉक्टर से जँचवाकर ही बदला जाता है।</small></p>' : ''; $l .= '<ul class="plist">';
+            foreach ($g['items'] as $i) $l .= '<li><span><b>' . e($i['q'][0]) . '</b>' . (isset($was[$i['id']]) ? '' : ' <span class="tag">नया</span>') . '<br><small>' . e(mb_strimwidth(text_show($i['a'][0], $c), 0, 130, '…')) . ($i['q'][1] === '' ? ' · सिर्फ़ हिंदी में' : '') . '</small></span>' . ($g['locked'] ? '' : '<a class="btn line sm" href="./?p=sitefaq&amp;slug=' . e($i['id']) . '">बदलें</a>') . '</li>';
+            $h .= card(e($g['title'][0]), $l . ($g['items'] ? '' : '<li class="none">इस हिस्से में कोई सवाल नहीं है।</li>') . '</ul>', '<span class="tag">' . count($g['items']) . '</span>', $g['locked'] ? 'lock' : 'bot');
         }
-        if ($c['faqsGone']) { $h .= '<h2>हटाए हुए सवाल</h2><ul class="plist">'; foreach ($c['faqsGone'] as $i) $h .= '<li class="gone"><span>' . e($i['q'][0]) . '</span>' . $small('sitefaqback', $i['id'], 'वापस रखें') . '</li>'; $h .= '</ul>'; }
-        page('आम सवाल', $h . $back, 'site', 'सवाल-जवाब वाले पेज पर दिखते हैं');
+        page('आम सवाल', $h . $gone($c['faqsGone'], 'sitefaqback', 'हटाए हुए सवाल', fn($x) => $x['q'][0]) . '</div>', 'site', 'सवाल-जवाब वाले पेज पर दिखते हैं', '<a class="btn main sm" href="./?p=sitefaq">' . ic('plus') . 'नया सवाल जोड़ें</a>', $up);
     }
     if ($p === 'sitefaq') {
         $i = $slug !== '' ? all_questions($c)[$slug] ?? go('p=sitefaqs') : ['q' => ['', ''], 'a' => ['', ''], 'locked' => false];
         if ($i['locked']) go('p=sitefaqs', 'इमरजेंसी की सलाह यहाँ से नहीं बदलती।', true);
         $auto = str_contains(implode($i['a']), '{doc') || str_contains(implode($i['a']), '{dep') ? '{…} वाले शब्द न बदलें, वहाँ डॉक्टर या विभाग के नाम अपने आप आते हैं।' : 'इलाज या दवा की सलाह हो तो डॉक्टर से जँचवाकर लिखें।';
-        $h = '<form method="post" class="box wide">' . act('sitefaq') . $id;
+        $h = '<form method="post" class="card2 stack">' . act('sitefaq') . $id;
         if ($slug === '') $h .= '<div class="f"><label for="group">किस हिस्से में</label><select id="group" name="group" required>' . options(['' => 'चुनें'] + array_column(array_map(fn($g) => ['i' => $g['id'], 't' => $g['title'][0]], array_filter($c['faqs'], fn($g) => !$g['locked'])), 't', 'i'), $old['group'] ?? '') . '</select></div>';
         $h .= $pair('q', 'सवाल', $i['q'], 200, 'जैसे क्या अस्पताल में पार्किंग है?', false) . $row(area('a_hi', 'जवाब (हिंदी)', $f('a_hi', $i['a'][0]), $auto, 'required maxlength="1500"'), area('a_en', 'जवाब (English)', $f('a_en', $i['a'][1]), 'English के दोनों ख़ाने ख़ाली छोड़ें तो सवाल सिर्फ़ हिंदी पेज पर आएगा।', 'maxlength="1500"'))
-            . '<button class="btn main">सेव करें</button></form>' . ($slug !== '' ? $small('sitefaqgone', $slug, 'यह सवाल हटाएँ', 'यह सवाल वेबसाइट से हटाना है?') : '');
-        page($slug !== '' ? 'सवाल बदलें' : 'नया सवाल', $h . '<p class="gap"><a href="./?p=sitefaqs">सभी सवालों पर लौटें</a></p>', 'site');
+            . save_bar() . '</form>' . ($slug !== '' ? $small('sitefaqgone', $slug, 'यह सवाल हटाएँ', 'यह सवाल वेबसाइट से हटाना है?') : '');
+        page($slug !== '' ? 'सवाल बदलें' : 'नया सवाल', $h, 'site', '', '', ['./?p=sitefaqs', 'आम सवाल']);
     }
 
     if ($p === 'siteschemes') {
         $on = array_column(active_schemes($c), 'slug'); $was = array_column($live['schemes'], 'slug');
-        $h = pending_box($c, 'schemes.html') . $off('schemes') . '<p class="doit"><a class="btn main sm" href="./?p=sitescheme">' . ic('plus') . 'नई योजना जोड़ें</a><a class="btn line sm" href="./?p=settings#schemes">मान्य योजनाएँ चालू या बंद करें</a></p><p>मरीज़ों को सिर्फ़ चालू योजनाएँ दिखती हैं, और हर चालू योजना का अपना पेज बनता है।</p><ul class="plist">';
-        foreach ($c['schemes'] as $s) $h .= '<li><span><b>' . e($s['name'][0]) . '</b> <span class="tag' . (in_array($s['slug'], $on, true) ? '' : ' mute') . '">' . (!in_array($s['slug'], $was, true) ? 'नई' : (in_array($s['slug'], $on, true) ? 'चालू' : 'बंद')) . '</span><br><small>' . e($s['full'][0]) . '</small></span><a class="btn line sm" href="./?p=sitescheme&amp;slug=' . e($s['slug']) . '">बदलें</a></li>';
-        page('योजनाएँ', $h . '</ul>' . $back, 'site');
+        $h = pending_box($c, 'schemes.html') . $off('schemes') . '<section class="card2"><ul class="plist people">';
+        foreach ($c['schemes'] as $s) $h .= '<li><i class="face">' . ic(in_array($s['slug'], $on, true) ? 'ok' : 'x') . '</i><span><b>' . e($s['name'][0]) . '</b> <span class="tag' . (in_array($s['slug'], $on, true) ? '' : ' mute') . '">' . (!in_array($s['slug'], $was, true) ? 'नई' : (in_array($s['slug'], $on, true) ? 'चालू' : 'बंद')) . '</span><br><small>' . e($s['full'][0]) . '</small></span><a class="btn line sm" href="./?p=sitescheme&amp;slug=' . e($s['slug']) . '">बदलें</a></li>';
+        page('योजनाएँ', $h . '</ul></section>', 'site', 'मरीज़ों को सिर्फ़ चालू योजनाएँ दिखती हैं, और हर चालू योजना का अपना पेज बनता है', '<a class="btn main sm" href="./?p=sitescheme">' . ic('plus') . 'नई योजना जोड़ें</a><a class="btn line sm" href="./?p=settings#schemes">चालू या बंद करें</a>', $up);
     }
     if ($p === 'sitescheme') {
         $s = $slug !== '' ? array_column($c['schemes'], null, 'slug')[$slug] ?? go('p=siteschemes') : ['name' => ['', ''], 'full' => ['', ''], 'who' => ['', ''], 'docs' => [], 'new' => true];
-        $h = ($slug === '' ? '<p class="note"><span>वही योजना जोड़ें जिसकी मान्यता अस्पताल के पास अभी है। मरीज़ इसी भरोसे पर आते हैं।</span></p>' : '') . '<form method="post" class="box wide">' . act('sitescheme') . $id . $pair('name', 'छोटा नाम', $s['name'], 60, 'जैसे RGHS') . $pair('full', 'पूरा नाम', $s['full'], 160) . $pair('who', 'किसके लिए', $s['who'], 400, 'जैसे राज्य सरकार के कर्मचारी और उनके आश्रित')
+        $h = ($slug === '' ? '<p class="note"><span>वही योजना जोड़ें जिसकी मान्यता अस्पताल के पास अभी है। मरीज़ इसी भरोसे पर आते हैं।</span></p>' : '') . '<form method="post" class="card2 stack">' . act('sitescheme') . $id . $pair('name', 'छोटा नाम', $s['name'], 60, 'जैसे RGHS') . $pair('full', 'पूरा नाम', $s['full'], 160) . $pair('who', 'किसके लिए', $s['who'], 400, 'जैसे राज्य सरकार के कर्मचारी और उनके आश्रित')
             . $row(area('docs_hi', 'ज़रूरी काग़ज़ (हिंदी)', $f('docs_hi', implode("\n", array_column($s['docs'], 0))), 'हर काग़ज़ नई लाइन में', 'required'), area('docs_en', 'ज़रूरी काग़ज़ (English)', $f('docs_en', implode("\n", array_column($s['docs'], 1))), 'उतनी ही लाइनें, उसी क्रम में', 'required'))
-            . '<button class="btn main">सेव करें</button></form>' . ($slug !== '' && !empty($s['new']) ? $small('siteschemegone', $slug, 'यह योजना हटाएँ', $s['name'][0] . ' हटानी है?') : '');
-        page($slug !== '' ? $s['name'][0] : 'नई योजना जोड़ें', $h . '<p class="gap"><a href="./?p=siteschemes">सभी योजनाओं पर लौटें</a></p>', 'site');
+            . save_bar() . '</form>' . ($slug !== '' && !empty($s['new']) ? $small('siteschemegone', $slug, 'यह योजना हटाएँ', $s['name'][0] . ' हटानी है?') : '');
+        page($slug !== '' ? $s['name'][0] : 'नई योजना जोड़ें', $h, 'site', '', '', ['./?p=siteschemes', 'योजनाएँ']);
     }
 
     if ($p === 'siteposts') {
         $was = array_column($live['posts'], 'slug');
-        $h = pending_box($c, 'blog.html') . $off('blog') . '<p class="doit"><a class="btn main sm" href="./?p=sitepost">' . ic('plus') . 'नया लेख लिखें</a></p><ul class="plist">';
-        foreach ($c['posts'] as $b) $h .= '<li><span><b>' . e($b['title'][0]) . '</b>' . (in_array($b['slug'], $was, true) ? '' : ' <span class="tag">नया</span>') . '<br><small>' . e($b['tag'][0]) . ($b['en'] ? '' : ' · सिर्फ़ हिंदी में') . '</small></span><a class="btn line sm" href="./?p=sitepost&amp;slug=' . e($b['slug']) . '">बदलें</a></li>';
-        $h .= ($c['posts'] ? '' : '<li class="none">अभी कोई लेख नहीं है।</li>') . '</ul>';
-        if ($c['postsGone']) { $h .= '<h2>हटाए हुए लेख</h2><ul class="plist">'; foreach ($c['postsGone'] as $b) $h .= '<li class="gone"><span>' . e($b['title'][0]) . '</span>' . $small('sitepostback', $b['slug'], 'वापस रखें') . '</li>'; $h .= '</ul>'; }
-        page('हेल्थ ब्लॉग', $h . $back, 'site', 'नया लेख सूची में सबसे ऊपर आता है');
+        $h = pending_box($c, 'blog.html') . $off('blog') . '<div class="stack"><section class="card2"><ul class="mini">';
+        foreach ($c['posts'] as $b) $h .= '<li><a href="./?p=sitepost&amp;slug=' . e($b['slug']) . '"><i class="face">' . pic($b['icon']) . '</i><span><b>' . e($b['title'][0]) . '</b>' . (in_array($b['slug'], $was, true) ? '' : ' <span class="tag">नया</span>') . '<small>' . e($b['tag'][0]) . ($b['en'] ? '' : ' · सिर्फ़ हिंदी में') . '</small></span>' . ic('edit') . '</a></li>';
+        page('हेल्थ ब्लॉग', $h . ($c['posts'] ? '' : '<li class="none">अभी कोई लेख नहीं है।</li>') . '</ul></section>' . $gone($c['postsGone'], 'sitepostback', 'हटाए हुए लेख', fn($x) => $x['title'][0]) . '</div>', 'site', 'नया लेख सूची में सबसे ऊपर आता है', '<a class="btn main sm" href="./?p=sitepost">' . ic('plus') . 'नया लेख लिखें</a>', $up);
     }
     if ($p === 'sitepost') {
         $b = $slug !== '' ? array_column($c['posts'], null, 'slug')[$slug] ?? go('p=siteposts') : ['title' => ['', ''], 'desc' => ['', ''], 'tag' => ['', ''], 'body' => ['', ''], 'dept' => '', 'icon' => 'steth'];
-        $h = '<p class="note"><span>सेहत की सलाह डॉक्टर से जँचवाकर ही डालें। हर लेख के नीचे "यह सामान्य जानकारी है" अपने आप लिखा आता है। English के सारे ख़ाने ख़ाली छोड़ें तो लेख सिर्फ़ हिंदी वेबसाइट पर आएगा।</span></p><form method="post" class="box wide">' . act('sitepost') . $id
+        $h = '<p class="note"><span>सेहत की सलाह डॉक्टर से जँचवाकर ही डालें। हर लेख के नीचे "यह सामान्य जानकारी है" अपने आप लिखा आता है। English के सारे ख़ाने ख़ाली छोड़ें तो लेख सिर्फ़ हिंदी वेबसाइट पर आएगा।</span></p><form method="post" class="card2 stack">' . act('sitepost') . $id
             . $pair('title', 'शीर्षक', $b['title'], 120, 'जैसे सर्दी में जोड़ों का दर्द कैसे कम करें', false) . $pair('desc', 'छोटा परिचय', $b['desc'], 220, 'एक या दो लाइन, सूची में शीर्षक के नीचे', false) . $pair('tag', 'विषय', $b['tag'], 40, 'जैसे हड्डी और जोड़', false)
             . $row(area('body_hi', 'लेख (हिंदी)', $f('body_hi', $b['body'][0]), RICH_HINT, 'required data-rich rows="16" maxlength="12000"'), area('body_en', 'लेख (English)', $f('body_en', $b['body'][1]), '', 'data-rich rows="16" maxlength="12000"'))
             . $row('<div class="f"><label for="dept">किस विभाग से जुड़ा है</label><select id="dept" name="dept">' . options(['' => 'किसी से नहीं'] + array_map(fn($n) => $n[0], $c['depts']), $old['dept'] ?? $b['dept']) . '</select></div>', '<div class="f"><label for="icon">चित्र</label><select id="icon" name="icon">' . options(POST_ICONS, $old['icon'] ?? $b['icon']) . '</select></div>')
-            . '<button class="btn main">सेव करें</button></form>' . ($slug !== '' ? $small('sitepostgone', $slug, 'यह लेख हटाएँ', 'यह लेख वेबसाइट से हटाना है?') : '');
-        page($slug !== '' ? 'लेख बदलें' : 'नया लेख', $h . '<p class="gap"><a href="./?p=siteposts">सभी लेखों पर लौटें</a></p>', 'site');
+            . save_bar() . '</form>' . ($slug !== '' ? $small('sitepostgone', $slug, 'यह लेख हटाएँ', 'यह लेख वेबसाइट से हटाना है?') : '');
+        page($slug !== '' ? 'लेख बदलें' : 'नया लेख', $h, 'site', '', '', ['./?p=siteposts', 'हेल्थ ब्लॉग']);
     }
 
     if ($p === 'sitehide') {
-        $h = pending_box($c) . '<p>जिस पर टिक है वह वेबसाइट पर दिखता है। टिक हटाने पर वह पेज, उसके सारे लिंक और खोज से भी हट जाता है। लिखी हुई चीज़ें मिटती नहीं, टिक लगाते ही वापस आ जाती हैं।</p><form method="post" class="box wide">' . act('sitehide');
-        foreach (['home' => 'होम पेज के हिस्से', 'pages' => 'पूरे पेज'] as $g => $t) {
-            $h .= '<fieldset><legend>' . $t . '</legend>';
-            foreach (SITE_PARTS_KEYS[$g] as $k) $h .= '<label class="chk"><input type="checkbox" name="show[]" value="' . $k . '"' . (in_array($k, $c['hide'], true) ? '' : ' checked') . '><span>' . PART_NAMES[$k][0] . '<br><small>' . PART_NAMES[$k][1] . '</small></span></label>';
-            $h .= '</fieldset>';
+        $h = pending_box($c) . '<form method="post" class="stack">' . act('sitehide') . '<div class="work even">';
+        foreach (['pages' => ['पूरे पेज', 'items'], 'home' => ['होम पेज के हिस्से', 'home']] as $g => [$t, $i]) {
+            $l = ''; foreach (SITE_PARTS_KEYS[$g] as $k) $l .= '<label class="chk sw"><input type="checkbox" name="show[]" value="' . $k . '"' . (in_array($k, $c['hide'], true) ? '' : ' checked') . '><span><b>' . PART_NAMES[$k][0] . '</b><small>' . PART_NAMES[$k][1] . '</small></span></label>';
+            $h .= card($t, '<div class="stack">' . $l . '</div>', '', $i);
         }
-        page('हिस्से दिखाना और छिपाना', $h . '<button class="btn main">सेव करें</button></form><p><small>इमरजेंसी, फ़ोन, डॉक्टर, विभाग, अपॉइंटमेंट और प्राइवेसी वाले हिस्से नहीं छिपते, क्योंकि मरीज़ को इनकी हमेशा ज़रूरत होती है।</small></p>' . $back, 'site');
+        page('हिस्से दिखाना और छिपाना', $h . '</div>' . save_bar() . '</form><p class="gap"><small>इमरजेंसी, फ़ोन, डॉक्टर, विभाग, अपॉइंटमेंट और प्राइवेसी वाले हिस्से नहीं छिपते, क्योंकि मरीज़ को इनकी हमेशा ज़रूरत होती है।</small></p>', 'site', 'बंद करने पर वह पेज, उसके लिंक और खोज से भी हट जाता है। लिखा हुआ मिटता नहीं, चालू करते ही वापस आ जाता है।', '', $up);
     }
 }
