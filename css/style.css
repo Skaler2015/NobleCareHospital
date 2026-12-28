@@ -212,6 +212,12 @@ html[data-big] #nav a { padding-inline: 6px; font-size: 1.02rem; }
 .f textarea { resize: vertical; }
 .f [aria-invalid] { border-color: var(--red); }
 #nav button.m { gap: .5em; width: 100%; padding: 13px 4px; border: 0; background: none; font-size: 1.2rem; text-align: left; }
+.onduty { display: grid; gap: 12px; }
+.onduty li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto; align-items: center; gap: 8px 24px; padding: 14px 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); line-height: 1.4; }
+.onduty b { font-size: 1.2rem; } .onduty b a { color: inherit; text-decoration: none; } .onduty small { display: block; font-size: 1rem; color: var(--soft); }
+.onduty [data-st="0"] { border-color: var(--teal); } .onduty [data-st="0"] .st { color: var(--teal); font-weight: 700; } .onduty [data-st="2"] .st { color: var(--soft); }
+.onduty + .lead, .onduty ~ .hint { margin-top: 16px; }
+.lead-in { padding-top: 36px; } .lead-in + .sec { padding-top: 44px; } .note + .form { margin-top: 24px; } [data-live="stay"] { margin-top: 22px; } .steps + .note { margin-top: 18px; }
 .form .wide { grid-column: 1 / -1; } .f input[type=file] { padding: 11px 14px; } .f ::file-selector-button { margin-right: 12px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--mint-2); color: var(--teal); font: inherit; font-weight: 700; } .jobs .card .btn { margin-top: 18px; }
 .trap { position: absolute; left: -9999px; }
 .agree { grid-column: 1 / -1; }
@@ -351,6 +357,7 @@ body > footer { padding: 60px 0 28px; background: #0B4F4A; color: #D3ECE8; }
   .bar .wrap { width: 100%; padding-right: 12px; gap: 8px; }
   .bar-em { padding: 0 14px; }
   .docs, .depts { grid-template-columns: 1fr; }
+  .onduty li { grid-template-columns: 1fr; padding: 16px; } .onduty .btn { justify-self: start; }
   .dept { padding: 16px 0; }
   .form { grid-template-columns: 1fr; padding: 22px 18px; }
   .rows div { grid-template-columns: 1fr; gap: 0; }

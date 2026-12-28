@@ -30,12 +30,13 @@ function clashes(): array {
 /** What needs the owner's hand: [icon, text, link, link text]. Only things that are really so. */
 function to_do(): array {
     $o = clashes(); $names = []; $docs = content()['doctors'];
+    if ($j = new_voices()) $o[] = ['feedback', "वेबसाइट से $j नए संदेश आए हैं: शिकायत, सुझाव या तारीफ़।", 'feedback', 'पढ़ें'];
     if ($j = new_applicants()) $o[] = ['jobs', "नौकरी के $j नए आवेदन आए हैं।", 'jobs', 'देखें'];
     if (setting('site_draft') !== '') $o[] = ['site', 'वेबसाइट के कुछ बदलाव सेव हैं, पर डले नहीं हैं।', 'site', 'देखें'];
     if (!booking_on()) $o[] = ['alert', 'वेबसाइट से बुकिंग बंद है, मरीज़ का फ़ॉर्म WhatsApp पर जाता है।', 'settings', 'चालू करें'];
     $has = q('SELECT DISTINCT slug FROM shifts')->fetchAll(PDO::FETCH_COLUMN);
     foreach ($docs as $d) if (!in_array($d['slug'], $has, true)) $names[] = $d['name'][0];
-    if ($names) $o[] = ['clock', 'OPD का समय नहीं भरा: ' . implode(', ', $names) . '। इनकी बुकिंग बिना समय के आती है।', 'doctors', 'भरें'];
+    if ($names) $o[] = ['clock', 'OPD का समय नहीं भरा: ' . implode(', ', $names) . '। इनकी बुकिंग बिना समय के आती है, और "आज के OPD डॉक्टर" में ये नहीं दिखते।', 'doctors', 'भरें'];
     $n = (int)q("SELECT COUNT(*) FROM appts WHERE wa_state='failed' AND status IN ('new','confirmed') AND date>=?", [date('Y-m-d')])->fetchColumn();
     if ($n) $o[] = ['wa', "$n आने वाले अपॉइंटमेंट की सूचना डॉक्टर को नहीं गई।", 'appts&v=next', 'देखें'];
     if (!wa_on()) $o[] = ['wa', 'डॉक्टर को अपने आप WhatsApp सूचना बंद है।', 'wa', 'चालू करें'];

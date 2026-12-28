@@ -105,7 +105,7 @@ function take_photo(string $key, string $back): string {
 function drop_photo(string $f): void { if (preg_match('/^[a-f0-9]{20}\.jpg$/', $f)) @unlink(data_dir() . '/photos/' . $f); }
 function web_url(string $k): string { $v = str($k, 500); return $v === '' || (filter_var($v, FILTER_VALIDATE_URL) && str_starts_with($v, 'https://')) ? $v : go('p=settings', 'लिंक https:// से शुरू होना चाहिए।', true); }
 
-const ITEM_TYPES = ['notice' => 'सूचना', 'camp' => 'हेल्थ कैंप', 'package' => 'हेल्थ पैकेज', 'review' => 'Google रिव्यू'];
+const ITEM_TYPES = ['notice' => 'सूचना', 'camp' => 'हेल्थ कैंप', 'package' => 'हेल्थ पैकेज', 'room' => 'भर्ती का कमरा', 'review' => 'Google रिव्यू'];
 
 // ---- actions ----
 if ($do !== '') {
@@ -187,6 +187,7 @@ if ($do !== '') {
 
     if (str_starts_with($do, 'site') || $do === 'backup') { require __DIR__ . '/site.php'; site_action($do, $slug); go('p=site'); }
     if (in_array($do, ['job', 'jobdel', 'appl', 'appldel'], true)) { require __DIR__ . '/jobs.php'; job_action($do, $id); }
+    if (in_array($do, ['voice', 'voicedel'], true)) { require __DIR__ . '/feedback.php'; voice_action($do, $id); }
     if ($do === 'delappt') { $r = q('SELECT ref FROM appts WHERE id=?', [$id])->fetchColumn(); q('DELETE FROM appts WHERE id=?', [$id]); audit("$r हमेशा के लिए हटाया"); go('p=appts', 'हटा दिया गया।'); }
     if ($do === 'doctor') {
         if (!panel_doctor($slug)) go('p=doctors');
@@ -325,7 +326,7 @@ if ($do !== '') {
         if ($rating !== '' && (!preg_match('/^[1-5](\.\d)?$/', $rating) || (float)$rating > 5)) go('p=settings', 'Google रेटिंग 1 से 5 के बीच लिखें, जैसे 4.6', true);
         $urls = ['review_url' => web_url('review_url'), 'pay_url' => web_url('pay_url')];
         db()->beginTransaction();
-        foreach (['opd_hi' => 150, 'opd_en' => 150, 'established' => 4, 'beds' => 6, 'surgeries' => 12, 'rating_count' => 8, 'message_hi' => 3000, 'message_en' => 3000, 'message_by_hi' => 100, 'message_by_en' => 100] as $k => $n) set_setting($k, str($k, $n));
+        foreach (['opd_hi' => 150, 'opd_en' => 150, 'established' => 4, 'beds' => 6, 'surgeries' => 12, 'rating_count' => 8, 'message_hi' => 3000, 'message_en' => 3000, 'message_by_hi' => 100, 'message_by_en' => 100, 'visit_hi' => 200, 'visit_en' => 200, 'stay_hi' => 1500, 'stay_en' => 1500] as $k => $n) set_setting($k, str($k, $n));
         foreach ($urls + ['rating' => $rating, 'notify_email' => $mail ?: HOSPITAL_EMAIL, 'booking' => str('booking') === '1' ? '1' : '0', 'video' => str('video') === '1' ? '1' : '0', 'auto_ok' => str('auto_ok') === '1' ? '1' : '0'] as $k => $v) set_setting($k, $v);
         $sel = is_array($_POST['schemes'] ?? null) ? $_POST['schemes'] : [];
         set_setting('schemes', implode(',', array_filter(array_column(content()['schemes'], 'slug'), fn($s) => in_array($s, $sel, true))));
@@ -382,5 +383,6 @@ if (in_array($p, ['home', 'ping', 'slots', 'print', 'patient', 'stats'], true)) 
 if ($p === 'appts' || $p === 'csv') require __DIR__ . '/appts.php';
 if (in_array($p, ['site', 'sitecontact', 'sitedoc', 'sitedept', 'sitefaqs', 'sitefaq', 'siteschemes', 'sitescheme', 'siteposts', 'sitepost', 'sitehide'], true)) { require __DIR__ . '/site.php'; text_page($p, $slug); site_page($p, $slug); }
 if (in_array($p, ['jobs', 'job', 'cv'], true)) { require __DIR__ . '/jobs.php'; job_page($p); }
+if ($p === 'feedback') { require __DIR__ . '/feedback.php'; voice_page(); }
 require __DIR__ . '/pages.php';
 go('p=home');

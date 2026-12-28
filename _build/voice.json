@@ -1,0 +1,4 @@
+{
+  "kind": [["bad", "शिकायत", "Complaint"], ["idea", "सुझाव", "Suggestion"], ["good", "तारीफ़", "Appreciation"]],
+  "about": [["", "कुछ और", "Something else"], ["care", "इलाज या डॉक्टर", "Treatment or doctor"], ["staff", "स्टाफ़ का व्यवहार", "Staff behaviour"], ["wait", "इंतज़ार या अपॉइंटमेंट", "Waiting or appointment"], ["bill", "बिल या पैसे", "Bill or payment"], ["scheme", "योजना या बीमा", "Scheme or insurance"], ["clean", "सफ़ाई", "Cleanliness"], ["test", "जाँच या दवा", "Tests or medicines"], ["site", "वेबसाइट", "Website"]]
+}

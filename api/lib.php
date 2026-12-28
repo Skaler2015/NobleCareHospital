@@ -79,6 +79,13 @@ function db(bool $create = false): ?PDO {
         PRAGMA user_version=5;");
         $p->exec('COMMIT');
     }
+    if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 6) {
+        $p->exec('BEGIN IMMEDIATE');
+        if ((int)$p->query('PRAGMA user_version')->fetchColumn() < 6) $p->exec("
+        CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, created TEXT NOT NULL, kind TEXT NOT NULL, about TEXT NOT NULL, note TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, lang TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new');
+        PRAGMA user_version=6;");
+        $p->exec('COMMIT');
+    }
     return $pdo = $p;
 }
 
@@ -93,7 +100,7 @@ function booking_on(): bool { return db() !== null && setting('booking') === '1'
 // schemes:{slug:{…}}, posts:{slug:{…}}, faqs:{id:{…}}, hide:[…]}.
 // 'site_draft' holds changes only the owner sees; 'site_live' is the number of the published version.
 // What the owner can hide: whole pages, and parts of the home page
-const SITE_PARTS_KEYS = ['pages' => ['schemes', 'packages', 'blog', 'faq', 'tools', 'notices', 'jobs', 'about'], 'home' => ['gallery', 'reviews']];
+const SITE_PARTS_KEYS = ['pages' => ['schemes', 'packages', 'blog', 'faq', 'tools', 'notices', 'jobs', 'admission', 'feedback', 'about'], 'home' => ['today', 'gallery', 'reviews']];
 function base_content(): array { static $c = null; return $c ??= json_decode((string)file_get_contents(__DIR__ . '/content.json'), true); }
 function site_changes(string $which): array {
     if (!db()) return [];
@@ -259,11 +266,11 @@ function slots(string $slug, string $date, int $ignore = 0): array {
     return ['state' => 'open', 'slots' => array_keys($out)];
 }
 
-/** Bookings are kept for 180 days after the visit and job applications for 180 days, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
+/** Bookings are kept for 180 days after the visit, job applications and complaints for 180 days, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
 function purge(): void {
     $old = date('Y-m-d', strtotime('-180 days'));
     foreach (q("SELECT cv FROM applicants WHERE created<? AND cv<>''", [$old])->fetchAll(PDO::FETCH_COLUMN) as $f) drop_cv($f);
-    q('DELETE FROM applicants WHERE created<?', [$old]);
+    q('DELETE FROM applicants WHERE created<?', [$old]); q('DELETE FROM feedback WHERE created<?', [$old]);
     q("DELETE FROM settings WHERE k LIKE 'wa_open_%' AND CAST(v AS INTEGER)<?", [time() - 90000]); q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [$old]);
 }
 
@@ -317,7 +324,9 @@ function notify(string $ref, array $a): void {
 
 // ---- jobs ----
 /** The words for a choice in the job forms, such as kind 'full'. Empty for an unknown one. */
-function job_word(string $list, string $v, int $l = 0): string { foreach (base_content()['jobs'][$list] as $x) if ((string)$x[0] === $v) return $x[$l + 1]; return ''; }
+function job_word(string $list, string $v, int $l = 0, string $form = 'jobs'): string { foreach (base_content()[$form][$list] as $x) if ((string)$x[0] === $v) return $x[$l + 1]; return ''; }
+/** The same for the complaint form. */
+function voice_word(string $list, string $v): string { return job_word($list, $v, 0, 'voice'); }
 /** Draws an uploaded picture anew: fixes rotation, shrinks it and drops location data. Returns '' or what went wrong. */
 function redraw(string $from, string $to, int $side, int $pixels): string {
     if (!extension_loaded('gd')) return 'gd';

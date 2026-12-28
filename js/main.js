@@ -241,6 +241,35 @@
       var want = $('.apply [name=post]'), asked = new URLSearchParams(location.search).get('post');
       if (want) { jobs.slice().reverse().forEach(function (j) { want.prepend(h('option', { value: j.id }, j.title[L])); }); want.value = jobs.some(function (j) { return String(j.id) === asked; }) ? asked : ''; }
     }
+    // Admission page
+    var rooms = of('room').reverse(), lines = function (x) { return x.split('\n').filter(function (v) { return v.trim(); }); };
+    if (rooms.length) put('rooms', function (el) { rooms.forEach(function (k) { $('.cards', el).append(h('article', { class: 'card' }, [h('h3', {}, k.title[L]), k.extra ? h('p', { class: 'price' }, k.extra) : '', k.body[L] ? ticks(lines(k.body[L])) : ''])); }); el.hidden = false; });
+    if (d.visit[L]) put('visit', function (el) { $('span span', el).textContent = d.visit[L]; el.hidden = false; });
+    if (d.stay[L]) put('stay', function (el) { el.append(ticks(lines(d.stay[L]))); el.hidden = false; });
+
+    // Home page: who has OPD today, by the clock in India. Doctors on leave are named above it.
+    put('today', function (el) {
+      var ul = $('.onduty', el), all = $$('[data-now]', el);
+      var draw = function () {
+        var now = new Date(Date.now() + 198e5).toISOString(), date = now.slice(0, 10), at = now.slice(11, 16), dow = new Date(date + 'T12:00:00Z').getUTCDay(), known = 0, here = [];
+        all.forEach(function (li) {
+          var x = d.doctors[li.dataset.now] || { week: {}, leaves: [] }, on = x.week[dow] || [], has = Object.keys(x.week).length;
+          var off = x.leaves.some(function (l) { return l[0] <= date && date <= l[1]; }), cur = on.filter(function (s) { return s[0] <= at && at < s[1]; })[0], next = on.filter(function (s) { return s[0] > at; });
+          if (has) known++;
+          li.hidden = off || !on.length;
+          if (li.hidden) return;
+          li.dataset.st = cur ? 0 : next.length ? 1 : 2;
+          $('.st', li).textContent = cur ? T('OPD का समय चल रहा है, ' + clock(cur[1]) + ' तक', 'OPD hours now, until ' + clock(cur[1])) : next.length ? T('आज ', 'Today ') + next.map(span).join(', ') : T('आज का समय पूरा हो गया', 'Hours are over for today');
+          here.push(li);
+        });
+        here.sort(function (a, b) { return a.dataset.st - b.dataset.st; }).forEach(function (li, i) { if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i]); });
+        $('[data-day]', el).textContent = fullDay(date);
+        $('[data-rest]', el).hidden = known === all.length;
+        $('[data-none]', el).hidden = !!here.length;
+        el.hidden = !here.length && known < all.length; // nothing certain to say
+      };
+      draw(); setInterval(draw, 60000);
+    });
     if (d.message[L]) put('message', function (el) { $('blockquote', el).textContent = d.message[L]; $('.spec', el).textContent = d.messageBy[L]; el.hidden = false; });
 
     // Home page: who is away today or within a week
@@ -325,44 +354,63 @@
     return false;
   };
 
+  // A form that goes to the hospital panel. fine: checks by field. done: what to show when it has arrived.
+  // said: words for other answers of the server. other: what to do when it could not be sent.
+  var sender = function (form, file, fine, done, said, other) {
+    var j = form.elements, say = $('.status', form), b = $('button[type=submit]', form);
+    var look = function (k) { return mark(j[k], fine[k](), j[k].name + '-e', j[k].dataset.err); };
+    Object.keys(fine).forEach(function (k) { var pick = j[k].type === 'file'; j[k].addEventListener(pick ? 'change' : 'input', function () { if (pick || j[k].hasAttribute('aria-invalid')) look(k); }); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var bad = Object.keys(fine).filter(function (k) { return !look(k); });
+      if (bad.length) { j[bad[0]].focus(); return; }
+      var data = new FormData(form); data.set('phone', digits(j.phone.value)); data.set('lang', en ? 'en' : 'hi');
+      if (j.cv && !j.cv.files.length) data.delete('cv');
+      b.disabled = true; say.textContent = T('भेजा जा रहा है…', 'Sending…');
+      var fail = function () { b.disabled = false; say.replaceChildren.apply(say, other()); };
+      fetch(api + file, { method: 'POST', body: data }).then(function (r) { return r.json(); }).then(function (r) {
+        if (r.ok) { var box = h('div', { class: 'form done', tabindex: '-1' }, done()); form.replaceWith(box); box.focus(); return; }
+        if (fine[r.error]) { b.disabled = false; say.textContent = ''; mark(j[r.error], false, j[r.error].name + '-e', j[r.error].dataset.err); j[r.error].focus(); return; }
+        if (said[r.error] || r.error === 'busy') { b.disabled = false; say.textContent = said[r.error] || tell('busy'); return; }
+        fail();
+      }).catch(fail);
+    });
+  };
+
   // Job application, with an optional CV
   var job = $('.apply');
   if (job) {
-    var j = job.elements, say = $('.status', job);
-    var fine = {
+    var j = job.elements, chosen = function (el) { return el.selectedOptions[0].textContent; };
+    sender(job, 'apply.php', {
       name: function () { return j.name.value.trim().length > 1; },
       phone: function () { return !!digits(j.phone.value); },
       qual: function () { return !!j.qual.value.trim(); },
       cv: function () { var x = j.cv.files[0]; return !x || (x.size <= 5242880 && (/^(application\/pdf|image\/(jpeg|png|webp))$/.test(x.type) || /\.pdf$/i.test(x.name))); },
       consent: function () { return j.consent.checked; }
-    };
-    var look = function (k) { return mark(j[k], fine[k](), 'j-' + k + '-e', j[k].dataset.err); };
-    Object.keys(fine).forEach(function (k) { j[k].addEventListener(k === 'cv' ? 'change' : 'input', function () { if (k === 'cv' || j[k].hasAttribute('aria-invalid')) look(k); }); });
-    job.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var bad = Object.keys(fine).filter(function (k) { return !look(k); }), b = $('button[type=submit]', job);
-      if (bad.length) { j[bad[0]].focus(); return; }
-      var data = new FormData(job); data.set('phone', digits(j.phone.value)); data.set('lang', en ? 'en' : 'hi');
-      if (!j.cv.files.length) data.delete('cv');
-      b.disabled = true; say.textContent = T('भेजा जा रहा है…', 'Sending…');
-      var other = function () {
-        var text = [T('नौकरी के लिए आवेदन, Noble Care Hospital', 'Job application, Noble Care Hospital'), T('पद: ', 'Post: ') + j.post.selectedOptions[0].textContent, T('नाम: ', 'Name: ') + j.name.value.trim(), T('मोबाइल: ', 'Mobile: ') + digits(j.phone.value), T('योग्यता: ', 'Qualification: ') + j.qual.value.trim(), T('अनुभव: ', 'Experience: ') + j.exp.selectedOptions[0].textContent].join('\n');
-        b.disabled = false; say.replaceChildren(T('अभी भेजा नहीं जा सका। ', 'Could not send just now. '), h('a', { href: 'https://wa.me/' + job.dataset.wa + '?text=' + encodeURIComponent(text) }, T('WhatsApp पर भेजें', 'Send on WhatsApp')));
-      };
-      fetch(api + 'apply.php', { method: 'POST', body: data }).then(function (r) { return r.json(); }).then(function (r) {
-        if (r.ok) {
-          var done = h('div', { class: 'form done', tabindex: '-1' }, [h('h2', {}, T('आवेदन अस्पताल पहुँच गया', 'Your application has reached the hospital')), h('p', {}, T('पद: ', 'Post: ') + j.post.selectedOptions[0].textContent), h('p', {}, T('बात आगे बढ़ने पर अस्पताल आपके मोबाइल ' + digits(j.phone.value) + ' पर फ़ोन करेगा।', 'If your application moves ahead, the hospital will call you on ' + digits(j.phone.value) + '.')), h('a', { class: 'btn line', href: 'careers.html' }, T('बाकी पद देखें', 'See other openings'))]);
-          job.replaceWith(done); done.focus(); return;
-        }
-        if (fine[r.error]) { b.disabled = false; say.textContent = ''; mark(j[r.error], false, 'j-' + r.error + '-e', j[r.error].dataset.err); j[r.error].focus(); return; }
-        if (r.error === 'closed' || r.error === 'busy') { b.disabled = false; say.textContent = r.error === 'closed' ? T('यह पद अब बंद हो गया है। दूसरा पद या "कोई भी सही पद" चुनें।', 'This opening has closed. Choose another post or "Any suitable post".') : tell('busy'); return; }
-        other();
-      }).catch(other);
+    }, function () {
+      return [h('h2', {}, T('आवेदन अस्पताल पहुँच गया', 'Your application has reached the hospital')), h('p', {}, T('पद: ', 'Post: ') + chosen(j.post)), h('p', {}, T('बात आगे बढ़ने पर अस्पताल आपके मोबाइल ' + digits(j.phone.value) + ' पर फ़ोन करेगा।', 'If your application moves ahead, the hospital will call you on ' + digits(j.phone.value) + '.')), h('a', { class: 'btn line', href: 'careers.html' }, T('बाकी पद देखें', 'See other openings'))];
+    }, { closed: T('यह पद अब बंद हो गया है। दूसरा पद या "कोई भी सही पद" चुनें।', 'This opening has closed. Choose another post or "Any suitable post".') }, function () {
+      var text = [T('नौकरी के लिए आवेदन, Noble Care Hospital', 'Job application, Noble Care Hospital'), T('पद: ', 'Post: ') + chosen(j.post), T('नाम: ', 'Name: ') + j.name.value.trim(), T('मोबाइल: ', 'Mobile: ') + digits(j.phone.value), T('योग्यता: ', 'Qualification: ') + j.qual.value.trim(), T('अनुभव: ', 'Experience: ') + chosen(j.exp)].join('\n');
+      return [T('अभी भेजा नहीं जा सका। ', 'Could not send just now. '), h('a', { href: 'https://wa.me/' + job.dataset.wa + '?text=' + encodeURIComponent(text) }, T('WhatsApp पर भेजें', 'Send on WhatsApp'))];
     });
   }
 
+  // Complaints and suggestions; the name and number may be left out
+  var voice = $('.voice');
+  if (voice) {
+    var v = voice.elements;
+    sender(voice, 'feedback.php', {
+      note: function () { return v.note.value.trim().length > 4; },
+      phone: function () { return !v.phone.value.trim() || !!digits(v.phone.value); },
+      consent: function () { return v.consent.checked; }
+    }, function () {
+      var m = digits(v.phone.value);
+      return [h('h2', {}, T('आपकी बात अस्पताल तक पहुँच गई', 'Your message has reached the hospital')), h('p', {}, T('इसे अस्पताल का प्रबंधन पढ़ेगा।', 'The hospital management will read it.') + (m ? T(' ज़रूरत होने पर आपसे ' + m + ' पर बात की जाएगी।', ' If needed, they will contact you on ' + m + '.') : '')), h('a', { class: 'btn line', href: 'index.html' }, T('होम पेज', 'Home page'))];
+    }, {}, function () { return [T('अभी भेजा नहीं जा सका। आपका लिखा हुआ यहीं है, थोड़ी देर बाद फिर भेजें या ' + CALL + ' पर कॉल करें।', 'Could not send just now. Your message is still here. Try again in a while or call ' + CALL + '.')]; });
+  }
+
   // Appointment form: goes to the hospital panel when booking is on, otherwise opens WhatsApp with the details typed in
-  var form = $('.form:not(.apply)'), openBooking = function () {};
+  var form = $('.form:not(.apply):not(.voice)'), openBooking = function () {};
   if (!form) return;
   var f = form.elements, slotBox = $('.slot', form), online = false, day = '';
   f.date.min = today;
