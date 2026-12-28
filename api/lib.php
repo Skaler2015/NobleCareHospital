@@ -252,7 +252,7 @@ function slots(string $slug, string $date, int $ignore = 0): array {
 }
 
 /** Bookings are kept for 180 days after the visit, then removed (see the privacy page). Unfinished WhatsApp chats go after an hour. */
-function purge(): void { q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
+function purge(): void { q("DELETE FROM settings WHERE k LIKE 'wa_open_%' AND CAST(v AS INTEGER)<?", [time() - 90000]); q('DELETE FROM wa_chat WHERE at<?', [time() - 3600]); q("DELETE FROM appts WHERE COALESCE(NULLIF(date,''), substr(created,1,10)) < ?", [date('Y-m-d', strtotime('-180 days'))]); }
 
 /** NCH-001, NCH-002 and so on. Call it only inside a write lock; a number is never used twice, even after its booking is deleted. */
 function new_ref(): string {
@@ -301,6 +301,7 @@ function notify(string $ref, array $a): void {
 }
 
 // ---- WhatsApp message to the doctor ----
+const BOT_ACCOUNT = '1152582131138015';
 const WA_MODES = ['' => 'बंद', 'meta' => 'Meta से सीधे', 'aisensy' => 'AiSensy'];
 const WA_TEMPLATE = "*नया अपॉइंटमेंट*\nNoble Care Hospital, सीकर\n\nनमस्ते {{1}},\nआपके लिए एक नया अपॉइंटमेंट आया है।\n\n*मरीज़:* {{2}}\n*तारीख़:* {{3}}\n*समय:* {{4}}\n*मरीज़ का फ़ोन:* {{5}}\n*बुकिंग नंबर:* {{6}}\n\n_यह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।_";
 
@@ -366,6 +367,91 @@ function wa_usage(string $account, bool $now = false): array {
     return $u;
 }
 
+// ---- The approved message ("template") at Meta ----
+/** Simpler wording, sent for approval when the first one was refused or is stuck. */
+const WA_TEMPLATE_2 = "नमस्ते {{1}},\nNoble Care Hospital, सीकर में आपके लिए एक अपॉइंटमेंट दर्ज हुआ है।\n\nमरीज़: {{2}}\nतारीख़: {{3}}\nसमय: {{4}}\nमरीज़ का फ़ोन: {{5}}\nबुकिंग नंबर: {{6}}\n\nयह सूचना अस्पताल की वेबसाइट से अपने आप भेजी गई है।";
+/** Meta's answers when the template itself is the trouble: not there, not approved, paused, switched off. */
+const WA_TPL_CODES = [132001, 132007, 132015, 132016];
+
+function wa_get(string $url): ?array {
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . setting('wa_key')], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8]);
+    $raw = curl_exec($c); $r = json_decode((string)$raw, true);
+    return $raw === false || !is_array($r) ? null : [(int)curl_getinfo($c, CURLINFO_RESPONSE_CODE), $r];
+}
+
+/**
+ * Asks Meta how our template stands and, when an approved one with the same six blanks exists, uses that one from now on.
+ * ['at', 'state' => ok|pending|rejected|stopped|shape|missing|account|perm|error, 'name', 'why', 'names']
+ */
+function wa_template_state(int $age): array {
+    $old = json_decode(setting('wa_tpl'), true) ?: [];
+    if (($old['at'] ?? 0) > time() - $age) return $old;
+    $want = setting('wa_template'); $base = preg_replace('/_\d+$/', '', $want); $acc = setting('bot_account', BOT_ACCOUNT);
+    $s = ['at' => time(), 'state' => 'error', 'name' => $want, 'why' => '', 'names' => []];
+    $a = wa_get(meta_url('/message_templates', $acc) . '?limit=200&fields=' . rawurlencode('name,language,status,rejected_reason,components'));
+    if (!$a) $s['why'] = 'Meta से जवाब नहीं मिला।';
+    elseif ($a[0] !== 200) { if (in_array((int)($a[1]['error']['code'] ?? 0), [10, 100, 200], true)) $s['state'] = 'perm'; else $s['why'] = wa_why(...$a); }
+    else {
+        $s['state'] = 'missing'; $best = -1;
+        foreach ((array)($a[1]['data'] ?? []) as $t) {
+            $name = (string)($t['name'] ?? ''); $s['names'][] = $name;
+            if ($name !== $want && !preg_match('/^' . preg_quote($base, '/') . '(_\d+)?$/', $name)) continue;
+            $body = ''; foreach ((array)($t['components'] ?? []) as $c) if (($c['type'] ?? '') === 'BODY') $body = (string)($c['text'] ?? '');
+            preg_match_all('/\{\{(\w+)\}\}/', $body, $m); $n = array_unique($m[1]); sort($n);
+            $st = strtoupper((string)($t['status'] ?? '')); $lang = (string)($t['language'] ?? 'hi');
+            $state = $n !== ['1', '2', '3', '4', '5', '6'] ? 'shape' : (['APPROVED' => 'ok', 'PENDING' => 'pending', 'IN_APPEAL' => 'pending', 'REJECTED' => 'rejected'][$st] ?? 'stopped');
+            // The best one speaks for all: approved first, then Hindi, then the name written in the panel
+            $rank = ['ok' => 40, 'pending' => 30, 'stopped' => 20, 'rejected' => 10, 'shape' => 0][$state] + ($lang === 'hi' ? 2 : 0) + ($name === $want ? 1 : 0);
+            if ($rank <= $best) continue;
+            $best = $rank; $s = ['state' => $state, 'name' => $name, 'lang' => $lang, 'why' => $state === 'rejected' && is_string($t['rejected_reason'] ?? null) && $t['rejected_reason'] !== 'NONE' ? $t['rejected_reason'] : ''] + $s;
+        }
+        $s['names'] = array_values(array_unique($s['names']));
+        // A template works only for numbers of the same WhatsApp account
+        $p = wa_get(meta_url('/phone_numbers', $acc) . '?limit=100&fields=id');
+        if ($p && $p[0] === 200 && !empty($p[1]['data']) && !in_array(setting('wa_phone_id'), array_map(fn($x) => (string)($x['id'] ?? ''), (array)$p[1]['data']), true)) $s['state'] = 'account';
+        if ($s['state'] === 'ok') { set_setting('wa_template', $s['name']); set_setting('wa_lang', $s['lang']); }
+    }
+    set_setting('wa_tpl', json_encode($s, JSON_UNESCAPED_UNICODE));
+    return $s;
+}
+function wa_template_say(array $s): string {
+    $n = $s['name'];
+    return ['ok' => "नमूना $n मंज़ूर है।", 'pending' => "नमूना $n अभी Meta की जाँच में है। मंज़ूरी मिलते ही सूचना अपने आप जाने लगेगी।",
+        'rejected' => "Meta ने नमूना $n नामंज़ूर कर दिया" . ($s['why'] !== '' ? " ({$s['why']})" : '') . '।', 'stopped' => "Meta ने नमूना $n रोक रखा है।", 'shape' => "नमूना $n में {{1}} से {{6}} तक के ख़ाने पूरे नहीं हैं।",
+        'missing' => "Meta के खाते में $n नाम का नमूना है ही नहीं।", 'account' => 'नमूना और भेजने वाला नंबर Meta के अलग-अलग खातों में हैं। Phone number ID या WhatsApp account ID मिलाएँ।',
+        'perm' => 'Token को नमूना देखने की अनुमति नहीं है। Meta में whatsapp_business_management और whatsapp_business_messaging, दोनों अनुमति वाला नया token बनाकर सेव करें।'][$s['state']] ?? 'नमूने की हालत पता नहीं चली। ' . $s['why'];
+}
+/** Sends a new template to Meta for approval, under the first free name. */
+function wa_template_new(): string {
+    $s = wa_template_state(0);
+    if (!in_array($s['state'], ['missing', 'pending', 'rejected', 'stopped', 'shape'], true)) return wa_template_say($s);
+    $base = preg_replace('/_\d+$/', '', setting('wa_template')); $name = $base;
+    for ($i = 2; in_array($name, $s['names'], true); $i++) $name = $base . '_' . $i;
+    $a = wa_post(meta_url('/message_templates', setting('bot_account', BOT_ACCOUNT)), ['Authorization: Bearer ' . setting('wa_key')], ['name' => $name, 'language' => 'hi', 'category' => 'UTILITY',
+        'components' => [['type' => 'BODY', 'text' => $s['state'] === 'missing' ? WA_TEMPLATE : WA_TEMPLATE_2, 'example' => ['body_text' => [['डॉ. नमूना', 'रमेश कुमार', '05-01-2027', '10:30 AM', '0000000000', 'NCH-001']]]]]]);
+    if (!$a) return 'Meta से जवाब नहीं मिला। थोड़ी देर बाद करें।';
+    if ($a[0] !== 200 || empty($a[1]['id'])) return in_array((int)($a[1]['error']['code'] ?? 0), [10, 200], true) ? wa_template_say(['state' => 'perm'] + $s) : wa_why($a[0], ['error' => ['message' => $a[1]['error']['error_user_msg'] ?? $a[1]['error']['message'] ?? '']]);
+    wa_template_state(0);
+    return '';
+}
+
+/** A person who wrote to the hospital's number in the last day may get a plain message, without any template. */
+function wa_heard(string $phone, int $at): void {
+    if ($phone === '' || $at < time() - 82800 || ($phone !== hospital_wa() && !q('SELECT 1 FROM doctors WHERE wa=?', [$phone])->fetchColumn())) return;
+    set_setting('wa_open_' . $phone, (string)$at); wa_resend($phone);
+}
+/** Sends the notices of coming visits that were held back only by the template. Returns how many went. */
+function wa_resend(string $phone = ''): int {
+    $n = 0;
+    if (wa_on()) foreach (q("SELECT a.* FROM appts a JOIN doctors d ON d.slug=a.doctor WHERE a.wa_state='failed' AND a.wa_err LIKE '%नमून%' AND a.status IN ('new','confirmed') AND a.date>=? AND d.wa<>'' AND (?='' OR d.wa=?) ORDER BY a.date, a.slot LIMIT 15", [date('Y-m-d'), $phone, $phone])->fetchAll() as $a) {
+        if (!q("UPDATE appts SET wa_state='wait' WHERE id=? AND wa_state='failed'", [$a['id']])->rowCount()) continue;
+        if (wa_doctor($a) !== '') break;
+        $n++;
+    }
+    return $n;
+}
+
 /** Switches a new number on at Meta, once, before its first message. The PIN is not kept. */
 function wa_register(string $pin): string {
     if (!function_exists('curl_init')) return 'Hostinger के PHP Configuration में curl extension चालू करें।';
@@ -375,13 +461,13 @@ function wa_register(string $pin): string {
 }
 
 /** Sends the approved template. Returns '' when WhatsApp accepted it, otherwise the reason in Hindi. */
-function wa_send(string $to, array $values): string {
+function wa_send(string $to, array $values, bool $again = false): string {
     if (!function_exists('curl_init')) return 'Hostinger के PHP Configuration में curl extension चालू करें।';
     $key = setting('wa_key'); $tpl = setting('wa_template');
     if (setting('wa_mode') === 'meta') {
         $url = meta_url('/messages');
         $head = ['Authorization: Bearer ' . $key];
-        $body = ['messaging_product' => 'whatsapp', 'to' => '91' . $to, 'type' => 'template', 'template' => ['name' => $tpl, 'language' => ['code' => 'hi'], 'components' => [['type' => 'body', 'parameters' => array_map(fn($v) => ['type' => 'text', 'text' => $v], $values)]]]];
+        $body = ['messaging_product' => 'whatsapp', 'to' => '91' . $to, 'type' => 'template', 'template' => ['name' => $tpl, 'language' => ['code' => setting('wa_lang') ?: 'hi'], 'components' => [['type' => 'body', 'parameters' => array_map(fn($v) => ['type' => 'text', 'text' => $v], $values)]]]];
     } else {
         $url = (getenv('NCH_AISENSY_URL') ?: 'https://backend.aisensy.com') . '/campaign/t1/api/v2';
         $head = [];
@@ -391,6 +477,15 @@ function wa_send(string $to, array $values): string {
     if (!$a) return 'WhatsApp सेवा से जवाब नहीं मिला। मैसेज शायद पहुँच गया हो, दोबारा भेजने से पहले उस फ़ोन पर देख लें।';
     [$code, $r] = $a;
     if (setting('wa_mode') === 'meta' ? $code === 200 && !empty($r['messages'][0]['id']) : $code >= 200 && $code < 300 && !in_array($r['success'] ?? true, [false, 'false'], true)) return '';
+    if (setting('wa_mode') === 'meta' && in_array((int)($r['error']['code'] ?? 0), WA_TPL_CODES, true)) {
+        $was = [$tpl, setting('wa_lang') ?: 'hi']; $s = wa_template_state(120);
+        if (!$again && $was !== [setting('wa_template'), setting('wa_lang') ?: 'hi']) return wa_send($to, $values, true);
+        if ((int)setting('wa_open_' . $to) > time() - 82800) {
+            $x = wa_post($url, $head, ['messaging_product' => 'whatsapp', 'to' => '91' . $to, 'type' => 'text', 'text' => ['body' => strtr(WA_TEMPLATE, array_combine(['{{1}}', '{{2}}', '{{3}}', '{{4}}', '{{5}}', '{{6}}'], $values))]]);
+            if ($x && $x[0] === 200 && !empty($x[1]['messages'][0]['id'])) return '';
+        }
+        return $s['state'] === 'ok' ? 'Meta ने नमूना अभी-अभी मंज़ूर किया है, थोड़ी देर बाद दोबारा भेजें।' : wa_template_say($s);
+    }
     return wa_why($code, $r);
 }
 

@@ -7,7 +7,6 @@ if (!function_exists('db')) { http_response_code(404); exit; }
 const BOT_MODES = ['' => 'बंद', 'test' => 'जाँच: सिर्फ़ नीचे लिखे नंबर को जवाब दे', 'on' => 'चालू: सभी मरीज़ों को जवाब दे'];
 // The hospital's own ids at Meta. They are names, not keys; the panel can change them.
 const BOT_APP = '1707703597461540';
-const BOT_ACCOUNT = '1152582131138015';
 const BOT_CALLBACK = 'https://noblecarehospital.com/api/whatsapp.php';
 const MONTHS = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 

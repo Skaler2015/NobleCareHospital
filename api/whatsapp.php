@@ -32,5 +32,6 @@ foreach ((array)($in['entry'] ?? []) as $e) foreach ((array)($e['changes'] ?? []
     foreach ((array)($v['messages'] ?? []) as $m) {
         if (!is_array($m)) continue;
         try { bot_handle($m); } catch (Throwable $x) { error_log('nch: bot: ' . $x->getMessage() . ' @ ' . $x->getLine()); }
+        try { wa_heard(preg_match('/^91([6-9]\d{9})$/', (string)($m['from'] ?? ''), $x) ? $x[1] : '', (int)($m['timestamp'] ?? 0)); } catch (Throwable $x) { error_log('nch: heard: ' . $x->getMessage()); }
     }
 }

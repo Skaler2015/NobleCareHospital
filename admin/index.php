@@ -220,6 +220,7 @@ if ($do !== '') {
         $keep = $mode === setting('wa_mode') ? setting('wa_key') : '';
         db()->beginTransaction();
         foreach (['wa_mode' => $mode, 'wa_key' => $mode === '' ? '' : ($key ?: $keep), 'wa_phone_id' => $pid, 'wa_template' => $tpl] as $k => $v) set_setting($k, $v);
+        if ($tpl !== '' && $mode === 'meta') { set_setting('wa_tpl', ''); set_setting('wa_lang', ''); }
         db()->commit(); audit('WhatsApp सेवा: ' . WA_MODES[$mode]);
         go('p=wa', $mode === '' ? 'अपने आप मैसेज बंद है।' : (wa_on() ? ($mode === 'meta' ? 'सेव हो गया। नंबर नया है तो नीचे पहले उसे चालू करें, फिर जाँच मैसेज भेजें।' : 'सेव हो गया। अब नीचे से एक जाँच मैसेज भेजें।') : 'सेव हो गया, पर अभी अधूरा है। सारे ख़ाने भरें।'), $mode !== '' && !wa_on());
     }
@@ -254,6 +255,17 @@ if ($do !== '') {
         set_setting('bot_app', $app); set_setting('bot_account', $acc);
         $err = bot_link($app, $acc);
         audit('Meta से जोड़ना ' . ($err === '' ? 'हो गया' : 'नहीं हुआ')); go('p=bot', $err === '' ? 'Meta से जुड़ गया। अब जाँच वाले फ़ोन से "Hi" भेजें।' : $err, $err !== '');
+    }
+    if ($do === 'watpl' || $do === 'watplnew') {
+        if (setting('wa_mode') !== 'meta' || !wa_on()) go('p=wa', 'पहले Meta का token, नमूने का नाम और Phone number ID सेव करें।', true);
+        if (!allow('wa-tpl', 20, 3600)) go('p=wa', 'अभी-अभी देखा है। थोड़ी देर बाद करें।', true);
+        if ($do === 'watplnew') {
+            if (!allow('wa-tplnew', 3, 86400)) go('p=wa', 'एक दिन में 3 ही नमूने भेज सकते हैं।', true);
+            $err = wa_template_new(); audit('Meta को नया नमूना ' . ($err === '' ? 'भेजा' : 'नहीं गया'));
+            go('p=wa', $err === '' ? 'नया नमूना Meta को जाँच के लिए चला गया। मंज़ूर होते ही सूचना अपने आप इसी से जाएगी।' : 'नया नमूना नहीं गया। ' . $err, $err !== '');
+        }
+        $t = wa_template_state(0); $n = wa_resend(); if ($t['state'] === 'ok') set_setting('wa_self_err', '');
+        go('p=wa', wa_template_say($t) . ($n ? " रुकी हुई $n सूचनाएँ डॉक्टर को भेज दीं।" : ''), $t['state'] !== 'ok' && !$n);
     }
     if ($do === 'wareg') {
         $pin = str('pin', 10);
@@ -449,14 +461,25 @@ if ($p === 'photos') {
     foreach (q('SELECT * FROM photos ORDER BY id DESC') as $x) $h .= '<figure><img src="../api/photo.php?f=' . e($x['file']) . '" alt=""><figcaption>' . ($x['kind'] === 'hero' ? 'पहली स्क्रीन' : e($x['cap_hi'])) . '</figcaption><form method="post" data-confirm="फ़ोटो हटाएँ?">' . act('delphoto') . '<input type="hidden" name="id" value="' . $x['id'] . '"><button class="link red">हटाएँ</button></form></figure>';
     page('फ़ोटो', $h . '</div>', 'photos');
 }
+/** How the approved message stands at Meta, and what the owner can do about it. */
+function wa_template_box(): string {
+    $s = json_decode(setting('wa_tpl'), true) ?: []; $s = wa_template_state(($s['state'] ?? '') === 'ok' ? 10800 : 600); $ok = $s['state'] === 'ok';
+    $h = '<h2 id="tpl">मैसेज का नमूना</h2><p class="note' . ($ok ? '' : ' em') . '"><span>' . e(wa_template_say($s)) . '</span></p>';
+    if (!$ok) $h .= '<p><b>तब तक सूचना ऐसे पाएँ:</b> डॉक्टर अपने WhatsApp से अस्पताल के नंबर ' . h_phone() . ' पर "Hi" भेज दें। अगले 23 घंटे की सूचना बिना नमूने के पहुँचेगी, और रुकी हुई भी उसी समय मिल जाएँगी। अस्पताल का नंबर भी ऐसे ही कर सकता है।</p>';
+    $h .= '<form method="post">' . act('watpl') . '<button class="btn' . ($ok ? '' : ' main') . '">Meta से जाँचें और रुकी हुई सूचनाएँ भेजें</button></form>';
+    if (in_array($s['state'], ['missing', 'pending', 'rejected', 'stopped', 'shape'], true)) $h .= '<form method="post" class="gap" data-confirm="मंज़ूरी के लिए एक नया नमूना Meta को भेजना है?">' . act('watplnew') . '<button class="btn line">नया नमूना Meta को भेजें</button></form>' . ($s['state'] === 'pending' ? '<p><small>यह तभी दबाएँ जब जाँच में 24 घंटे से ज़्यादा हो गए हों। जो पहले मंज़ूर होगा, पैनल उसी को चुन लेगा।</small></p>' : '');
+    return $h . '<p><small>आख़िरी बार देखा: ' . date('d-m-Y, g:i A', $s['at']) . '</small></p>';
+}
+
 if ($p === 'wa') {
     $nums = q('SELECT slug, wa FROM doctors')->fetchAll(PDO::FETCH_KEY_PAIR); $have = count(array_filter($nums)) || hospital_wa() !== ''; $bad = wa_on() ? setting('wa_self_err') : '';
     $h = '<p class="note' . (wa_on() && $have ? '' : ' em') . '"><span>' . (wa_on() ? ($have ? 'अपने आप मैसेज चालू है। वेबसाइट से बुकिंग आते ही अस्पताल के नंबर और उस डॉक्टर को मैसेज जाएगा।' : 'सेवा जुड़ गई है, पर कोई नंबर नहीं भरा है।') : 'अपने आप मैसेज बंद है। डॉक्टर का नंबर भरते ही अपॉइंटमेंट के आगे "डॉक्टर को भेजें" बटन आ जाएगा।') . '</span></p>'
         . ($bad !== '' ? '<p class="note em"><span>अस्पताल के नंबर पर पिछला मैसेज नहीं गया। ' . e($bad) . '</span></p>' : '')
+        . (wa_on() && setting('wa_mode') === 'meta' ? wa_template_box() : '')
         . (setting('wa_mode') === 'meta' && setting('wa_key') !== '' ? '<p><a href="#cost">Meta का ख़र्च और बचे पैसे देखें</a></p>' : '')
         . '<h2>1. किसे मैसेज जाए</h2><p>डॉक्टरों के नंबर वेबसाइट पर कहीं नहीं दिखते। जिसे मैसेज नहीं चाहिए उसका ख़ाली छोड़ दें।</p><form method="post" class="box">' . act('wadocs') . field('wa_self', 'अस्पताल का नंबर (हर नई बुकिंग की सूचना)', hospital_wa(), 'अपने आप वाला मैसेज चालू होने पर ही आएगा।', 'tel', 'inputmode="numeric" autocomplete="off"');
     foreach (panel_doctors() as $d) $h .= field('wa_' . $d['slug'], $d['name'][0], $nums[$d['slug']] ?? '', '', 'tel', 'inputmode="numeric" autocomplete="off"');
-    $h .= '<button class="btn main">नंबर सेव करें</button></form><h2>2. अपने आप मैसेज</h2><ol class="steps"><li>एक <b>नई SIM</b> लें जिस पर WhatsApp न चल रहा हो। मैसेज इसी नंबर से जाएँगे। अस्पताल वाला नंबर यहाँ न जोड़ें, वरना उस पर सूचना नहीं आएगी।</li><li><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta के इस पेज</a> पर Facebook से लॉगिन करें, Create App दबाएँ और "Connect with customers through WhatsApp" चुनें। Privacy policy का लिंक माँगे तो यह दें: https://noblecarehospital.com/privacy.html</li><li>उस app के API Setup पेज पर नई SIM का नंबर जोड़ें और OTP डालें। वहाँ लिखा <b>Phone number ID</b> नीचे भरें।</li><li><a href="https://business.facebook.com/wa/manage/home/" target="_blank" rel="noopener">WhatsApp Manager</a> में भुगतान के लिए कार्ड जोड़ें।</li><li>वहीं Message templates में नया नमूना बनाएँ: नाम new_appointment, प्रकार Utility, भाषा Hindi। मैसेज नीचे से कॉपी करें और मंज़ूरी के लिए भेजें। {{1}} से {{6}} के उदाहरण माँगे तो कोई भी नकली नाम, तारीख़ और नंबर लिखें।</li><li><a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">Business Settings</a> के System users में नया user बनाएँ, उसे यह app और WhatsApp खाता दें, फिर बिना मियाद (Never) वाला token बनाएँ। अनुमति में whatsapp_business_messaging चुनें। API Setup पेज वाला token 24 घंटे में बंद हो जाता है, उसे न लें।</li><li>नीचे "Meta से सीधे" चुनकर सब भरें और सेव करें। फिर पेज के आख़िर में पहले नंबर चालू करें, उसके बाद जाँच मैसेज भेजें।</li></ol><div class="f gap"><label for="tpl">मैसेज का नमूना (ज्यों का त्यों कॉपी करें)</label><textarea id="tpl" rows="15" readonly>' . e(WA_TEMPLATE) . '</textarea></div>'
+    $h .= '<button class="btn main">नंबर सेव करें</button></form><h2>2. अपने आप मैसेज</h2><ol class="steps"><li>एक <b>नई SIM</b> लें जिस पर WhatsApp न चल रहा हो। मैसेज इसी नंबर से जाएँगे। अस्पताल वाला नंबर यहाँ न जोड़ें, वरना उस पर सूचना नहीं आएगी।</li><li><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta के इस पेज</a> पर Facebook से लॉगिन करें, Create App दबाएँ और "Connect with customers through WhatsApp" चुनें। Privacy policy का लिंक माँगे तो यह दें: https://noblecarehospital.com/privacy.html</li><li>उस app के API Setup पेज पर नई SIM का नंबर जोड़ें और OTP डालें। वहाँ लिखा <b>Phone number ID</b> नीचे भरें।</li><li><a href="https://business.facebook.com/wa/manage/home/" target="_blank" rel="noopener">WhatsApp Manager</a> में भुगतान के लिए कार्ड जोड़ें।</li><li>वहीं Message templates में नया नमूना बनाएँ: नाम new_appointment, प्रकार Utility, भाषा Hindi। मैसेज नीचे से कॉपी करें और मंज़ूरी के लिए भेजें। {{1}} से {{6}} के उदाहरण माँगे तो कोई भी नकली नाम, तारीख़ और नंबर लिखें।</li><li><a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">Business Settings</a> के System users में नया user बनाएँ, उसे यह app और WhatsApp खाता दें, फिर बिना मियाद (Never) वाला token बनाएँ। अनुमति में whatsapp_business_messaging और whatsapp_business_management चुनें। API Setup पेज वाला token 24 घंटे में बंद हो जाता है, उसे न लें।</li><li>नीचे "Meta से सीधे" चुनकर सब भरें और सेव करें। फिर पेज के आख़िर में पहले नंबर चालू करें, उसके बाद जाँच मैसेज भेजें।</li></ol><div class="f gap"><label for="tpl">मैसेज का नमूना (ज्यों का त्यों कॉपी करें)</label><textarea id="tpl" rows="15" readonly>' . e(WA_TEMPLATE) . '</textarea></div>'
         . '<form method="post" class="box">' . act('waset') . '<div class="f"><label for="wa_mode">कौन-सी सेवा</label><select id="wa_mode" name="wa_mode">' . options(WA_MODES, setting('wa_mode')) . '</select></div>' . field('wa_key', 'API key या Access token', '', setting('wa_key') !== '' ? 'सेव है। बदलना हो तभी नया लिखें।' : 'यह किसी को WhatsApp या फ़ोन पर न बताएँ।', 'password', 'autocomplete="off"') . field('wa_template', 'नमूने का नाम (AiSensy में campaign का नाम)', setting('wa_template'), 'जैसे new_appointment', 'text', 'autocomplete="off"') . field('wa_phone_id', 'Phone number ID', setting('wa_phone_id'), 'सिर्फ़ Meta के लिए। यह मोबाइल नंबर नहीं है।', 'text', 'inputmode="numeric" autocomplete="off"') . '<button class="btn main">सेव करें</button></form>';
     if (setting('wa_mode') === 'meta' && setting('wa_key') !== '' && setting('wa_phone_id') !== '') $h .= '<h2>नया नंबर चालू करें</h2><p>यह एक ही बार करना है। पहले Meta में OTP डालकर नंबर की पुष्टि कर लें।</p><form method="post" class="box">' . act('wareg') . field('pin', '6 अंकों का PIN', '', 'कोई भी 6 अंक ख़ुद चुनें और लिखकर रख लें। यह OTP नहीं है।', 'text', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"') . '<button class="btn main">नंबर चालू करें</button></form>';
     if (wa_on()) $h .= '<h2>जाँच मैसेज</h2><form method="post" class="box">' . act('watest') . field('to', 'किस WhatsApp नंबर पर भेजें', '', 'पहले अपने किसी दूसरे नंबर पर भेजकर देखें।', 'tel', 'required inputmode="numeric"') . '<button class="btn main">जाँच मैसेज भेजें</button></form>';
