@@ -275,6 +275,7 @@ html[data-big] #nav a { padding-inline: 6px; font-size: 1.02rem; }
 .prose li { padding: 3px 0; }
 .prose li::marker { color: var(--teal); }
 .prose .note { margin-top: 36px; }
+.prose figure { margin-block: 24px; } .prose figure img { display: block; width: 100%; height: auto; border-radius: 16px; } .prose figcaption { margin-top: 8px; color: var(--soft); font-size: 1rem; }
 .narrow h2 { margin: 44px 0 10px; font-size: 1.5rem; }
 .narrow h2:first-child { margin-top: 0; }
 details { border-bottom: 1px solid var(--line); }

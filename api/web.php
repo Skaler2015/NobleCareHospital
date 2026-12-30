@@ -72,7 +72,12 @@ function web_words(array $v, int $l, bool $links): array {
     return $o;
 }
 function web_html(string $s): string { return strtr($s, ['&' => '&amp;', '<' => '&lt;', '>' => '&gt;', '"' => '&quot;']); }
-/** An article typed in the panel: "# " starts a heading, "- " a list line, every other line is a paragraph. */
+/** A picture inside an article, from images/blog. */
+function web_picture(string $file, string $alt, string $cap): string {
+    $size = @getimagesize(dirname(__DIR__) . '/images/blog/' . $file);
+    return $size ? '<figure><img src="/images/blog/' . $file . '" alt="' . web_html($alt) . '" width="' . $size[0] . '" height="' . $size[1] . '" loading="lazy">' . ($cap !== '' ? '<figcaption>' . web_html($cap) . '</figcaption>' : '') . '</figure>' : '';
+}
+/** An article typed in the panel: "# " starts a heading, "- " a list line, ![…](…) a picture, every other line is a paragraph. */
 function web_rich(string $text, array $words): string {
     $o = []; $list = []; $w = fn(string $s) => strtr(web_html(trim($s)), $words);
     foreach (explode("\n", $text . "\n") as $line) {
@@ -80,6 +85,7 @@ function web_rich(string $text, array $words): string {
         if (preg_match('/^[-•*]\s+(.+)$/u', $line, $m)) { $list[] = '<li>' . $w($m[1]) . '</li>'; continue; }
         if ($list) { $o[] = '<ul>' . implode('', $list) . '</ul>'; $list = []; }
         if ($line === '') continue;
+        if (preg_match('/^!\[([^\]]*)\]\(([a-z0-9-]+\.(?:jpg|png))(?:\s+"(.*)")?\)$/u', $line, $m)) { $o[] = web_picture($m[2], $m[1], $m[3] ?? ''); continue; }
         $o[] = preg_match('/^#+\s*(.+)$/u', $line, $m) ? '<h2>' . $w($m[1]) . '</h2>' : '<p>' . $w($line) . '</p>';
     }
     return implode("\n", $o);

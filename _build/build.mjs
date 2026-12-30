@@ -32,7 +32,7 @@ const has = (f) => fs.existsSync(path.join(out, f));
 const ver = (f) => crypto.createHash('md5').update(fs.readFileSync(path.join(root, f))).digest('hex').slice(0, 8);
 const assetVer = { css: ver('css/style.css'), js: ver('js/main.js'), toolCss: ver('css/tools.css'), toolJs: ver('js/tools.js') };
 const schemes = C.schemes.filter((s) => D.activeSchemes.includes(s.slug));
-const posts = [...C.posts, ...M.morePosts];
+const posts = [M.hernia, ...C.posts, ...M.morePosts];
 // रोमन हिंदी में खोजने वालों के लिए
 const deptWords = { orthopaedics: 'haddi haddi rog ortho bone jod', 'gynaecology-obstetrics': 'mahila stri rog prasuti delivery pregnancy garbh gynae', 'general-surgery': 'operation surgery pathri hernia bawasir', cardiology: 'dil hriday heart bp', 'general-medicine': 'bukhar fever sugar diabetes thyroid kamzori khansi pet physician medicine', haematology: 'khoon ki kami rakt rog blood anaemia anemia platelet hemoglobin thalassemia hematology', physiotherapy: 'physio kasrat lakwa', emergency: 'emergency accident durghatna', 'icu-operation-theatre': 'icu ot operation bharti', 'laboratory-xray': 'lab khoon janch test xray x-ray blood', pharmacy: 'dawa dawai medicine medical store pharmacy timing raat' };
 const mapEmbed = `https://www.google.com/maps?q=${encodeURIComponent(H.mapQuery)}&output=embed`;
@@ -106,7 +106,10 @@ const special = {
 const faqs = C.faqs.map((g) => ({ ...g, items: g.items.map(([q, a]) => [q, special[a] || a]) }));
 const code = (s) => crypto.createHash('md5').update(s).digest('hex').slice(0, 8);
 // An article as the panel shows it: "# " starts a heading, "- " a list line, everything else is a paragraph
-const asText = (body, l) => body.map(([k, v]) => (k === 'h' ? '# ' + v[l] : k === 'p' ? v[l] : v.map((i) => '- ' + i[l]).join('\n'))).join('\n\n');
+const asText = (body, l) => body.map(([k, v, alt, cap]) => (k === 'h' ? '# ' + v[l] : k === 'p' ? v[l] : k === 'img' ? `![${alt[l]}](${v[l]} "${cap[l]}")` : v.map((i) => '- ' + i[l]).join('\n'))).join('\n\n');
+// A picture inside an article. The same in web_picture() in api/web.php
+const picSize = (f) => { const b = fs.readFileSync(path.join(root, 'images/blog', f)); if (f.endsWith('.png')) return [b.readUInt32BE(16), b.readUInt32BE(20)]; for (let i = 2; ; i += 2 + b.readUInt16BE(i + 2)) if ([0xc0, 0xc1, 0xc2].includes(b[i + 1])) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; };
+const picture = (f, alt, cap) => { const [w, h] = picSize(f); return `<figure><img src="/images/blog/${f}" alt="${esc(alt)}" width="${w}" height="${h}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`; };
 // Contact details are written out in many sentences, so they are found by their value
 const contactMarks = [['+91-1572-271272', 'h.intl'], [H.phoneLink.slice(4), 'h.tel'], [H.phone, 'h.phone'], [H.whatsappNumber, 'h.wan'], [H.whatsapp, 'h.wa'], [H.email, 'h.email'], [H.place[0], 'h.place.0'], [H.place[1], 'h.place.1'], [encodeURIComponent(H.place[1]), 'u|h.place.1']];
 const markContacts = (s, how = '') => contactMarks.reduce((x, [a, b]) => x.replaceAll(a, tk(how && !b.includes('|') ? how + '|' + b : b)), s);
@@ -199,7 +202,7 @@ function site(l, tpl = false) {
 <div><dt>${icon('clock')}${T('समय', 'Hours')}</dt><dd>${T('इमरजेंसी: 24×7', 'Emergency: 24×7')}<br>${T('फ़ार्मेसी', 'Pharmacy')}: ${n(dept('pharmacy').line)}<br><span data-live="opd">OPD: ${H.opd ? t(H.opd) : T('फ़ोन पर पूछें', 'please call')}</span></dd></div></dl></div></section>`;
   const tick = (i) => `<li>${icon('check')}<span>${fill(t(i))}</span></li>`;
   const list = (items) => `<ul class="ticks">${items.each ? tk('each s ' + items.each) + tick(pair('s')) + tk('end') : items.map(tick).join('')}</ul>`;
-  const rich = (body) => body.rich ? tk(`rich|${body.rich}.${l}`) : body.map(([k, v]) => k === 'h' ? `<h2>${fill(t(v))}</h2>` : k === 'p' ? `<p>${fill(t(v))}</p>` : `<ul>${v.map((i) => `<li>${fill(t(i))}</li>`).join('')}</ul>`).join('\n');
+  const rich = (body) => body.rich ? tk(`rich|${body.rich}.${l}`) : body.map(([k, v, alt, cap]) => k === 'img' ? picture(t(v), t(alt), t(cap)) : k === 'h' ? `<h2>${fill(t(v))}</h2>` : k === 'p' ? `<p>${fill(t(v))}</p>` : `<ul>${v.map((i) => `<li>${fill(t(i))}</li>`).join('')}</ul>`).join('\n');
   const searchBox = (p, q = false) => `<form class="find" action="${rel(p, base + 'search.html')}" role="search"><label class="sr" for="q">${T('तकलीफ़, डॉक्टर या विभाग खोजें', 'Search a problem, doctor or department')}</label><input id="q" name="q" type="search" autocomplete="off" placeholder="${T('जैसे घुटने का दर्द, ghutna, पथरी', 'For example knee pain, stone, BP')}"><button class="btn main">${icon('search')}<span>${t(U.search)}</span></button></form>`;
   const linkRow = (p, f, ic, a, b) => `<li><a class="dept" href="${rel(p, base + f)}">${icon(ic, 'big')}<span><b>${t(a)}</b><small>${t(b)}</small></span>${icon('arrow', 'go')}</a></li>`;
   const crumbs = (p, trail) => `<nav class="crumbs" aria-label="${T('आप यहाँ हैं', 'Breadcrumb')}"><a href="${rel(p, base + 'index.html')}">${t(U.home)}</a>${trail.map(([n, f]) => `<span aria-hidden="true">/</span>${f ? `<a href="${rel(p, base + f)}">${esc(n)}</a>` : `<span>${esc(n)}</span>`}`).join('')}</nav>`;
