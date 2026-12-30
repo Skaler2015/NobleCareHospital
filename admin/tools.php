@@ -20,10 +20,10 @@ function tool_page(): never {
     $c = base_content(); $on = tools_on(); $key = setting('tools_key'); $wait = count(array_filter($c['tools'], fn($t) => $t['doc'] && !in_array($t['slug'], $on, true)));
     $site = (PHP_SAPI === 'cli-server' ? 'http://' : 'https://') . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'noblecarehospital.com')); $link = "$site/tools.html?check=$key";
     $h = in_array('tools', content()['hide'], true) ? band('warn', 'सेहत के सारे टूल अभी छिपे हैं', 'नीचे चालू करने पर भी वेबसाइट पर नहीं दिखेंगे।', '<a class="btn line sm" href="./?p=sitehide">फिर दिखाएँ</a>') : '';
-    $h .= card('पहले डॉक्टर को दिखाएँ', '<p>"डॉक्टर देखें" वाले टूल इलाज से जुड़ी सलाह देते हैं। इन्हें चालू करने से पहले अपने डॉक्टर से एक बार जँचवा लें। इस लिंक से डॉक्टर बिना लॉगिन के सारे टूल देख सकते हैं।</p>'
-        . '<div class="acts start"><a class="btn main sm" target="_blank" rel="noopener" href="https://wa.me/?text=' . rawurlencode("नमस्ते डॉक्टर साहब, अस्पताल की वेबसाइट पर सेहत के ये टूल डालने हैं। कृपया एक बार देखकर बताएँ कि जानकारी सही है या कुछ बदलना है:\n$link") . '">' . ic('bot') . 'डॉक्टर को WhatsApp पर भेजें</a><a class="btn line sm" target="_blank" rel="noopener" href="' . e($link) . '">' . ic('eye') . 'ख़ुद देखें</a></div>'
+    $h .= card($wait ? 'पहले डॉक्टर को दिखाएँ' : 'डॉक्टर को दिखाएँ', '<p>' . ($wait ? '"डॉक्टर देखें" वाले टूल इलाज से जुड़ी सलाह देते हैं। इन्हें चालू करने से पहले अपने डॉक्टर से एक बार जँचवा लें। ' : '') . 'इस लिंक से डॉक्टर बिना लॉगिन के सारे टूल देख सकते हैं, बंद वाले भी।</p>'
+        . '<div class="acts start"><a class="btn main sm" target="_blank" rel="noopener" href="https://wa.me/?text=' . rawurlencode("नमस्ते डॉक्टर साहब, ये अस्पताल की वेबसाइट के सेहत के टूल हैं। कृपया एक बार देखकर बताएँ कि जानकारी सही है या कुछ बदलना है:\n$link") . '">' . ic('bot') . 'डॉक्टर को WhatsApp पर भेजें</a><a class="btn line sm" target="_blank" rel="noopener" href="' . e($link) . '">' . ic('eye') . 'ख़ुद देखें</a></div>'
         . '<form method="post" class="gap" data-confirm="नया लिंक बनाएँ? पहले भेजा हुआ लिंक बंद हो जाएगा।">' . act('toolskey') . '<button class="link">लिंक बदलें</button></form>', $wait ? '<span class="tag amb">' . $wait . ' बाकी</span>' : '', 'users');
-    $h .= '<form method="post" class="stack" data-confirm="क्या डॉक्टर ने चालू किए जा रहे टूल देख लिए हैं?">' . act('tools') . '<div class="work even">';
+    $h .= '<form method="post" class="stack"' . ($wait ? ' data-confirm="क्या डॉक्टर ने चालू किए जा रहे टूल देख लिए हैं?"' : '') . '>' . act('tools') . '<div class="work even">';
     foreach ($c['toolGroups'] as [$g, $name]) {
         $l = '';
         foreach ($c['tools'] as $t) if ($t['group'] === $g) {

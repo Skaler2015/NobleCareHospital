@@ -43,7 +43,7 @@ function to_do(): array {
     elseif (setting('wa_self_err') !== '') $o[] = ['wa', 'अस्पताल के नंबर पर पिछली सूचना नहीं गई।', 'wa', 'देखें'];
     if (bot_ready() && setting('bot_mode') !== '' && setting('bot_err') !== '') $o[] = ['bot', 'WhatsApp बॉट का पिछला जवाब नहीं गया।', 'bot', 'देखें'];
     elseif (bot_ready() && setting('bot_mode') === 'test') $o[] = ['bot', 'WhatsApp बॉट अभी जाँच में है, बाकी मरीज़ों को जवाब नहीं देता।', 'bot', 'चालू करें'];
-    if (setting('tools') === '') $o[] = ['tools', count(array_filter(base_content()['tools'], fn($t) => $t['doc'])) . ' सेहत के टूल डॉक्टर के देखने का इंतज़ार कर रहे हैं।', 'tools', 'देखें'];
+    if (setting('tools') === '' && ($n = count(array_filter(base_content()['tools'], fn($t) => $t['doc'])))) $o[] = ['tools', $n . ' सेहत के टूल डॉक्टर के देखने का इंतज़ार कर रहे हैं।', 'tools', 'देखें'];
     $b = setting('backup_at');
     if ($b === '') $o[] = ['download', 'अभी तक कोई बैकअप नहीं लिया है।', 'site#backup', 'बैकअप लें'];
     elseif (strtotime($b) < strtotime('-30 days')) $o[] = ['download', 'पिछला बैकअप ' . dmy(substr($b, 0, 10)) . ' का है।', 'site#backup', 'बैकअप लें'];
